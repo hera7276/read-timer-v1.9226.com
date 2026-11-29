@@ -1,0 +1,2553 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>책이머 (Chaekimer) - 나만의 독서 타이머 & 알람</title>
+    <!-- Chrome 탭 책 스케치 로고 파비콘 (SVG URL 인코딩) -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%23FEF3C7'/%3E%3Cpath d='M18 9.5C14.5 7.5 8.5 7.5 4.5 9V26.5C8.5 25 14.5 25 18 27' stroke='%2392400E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Cpath d='M18 9.5C21.5 7.5 27.5 7.5 31.5 9V26.5C27.5 25 21.5 25 18 27' stroke='%2392400E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Cpath d='M18 9.5V27' stroke='%2392400E' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M24 8.2V13.5L25.5 12.2L27 13.5V8' stroke='%23D97706' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Pretendard, Gowun Batang, 및 판본체 느낌의 손글씨/전통 서체(Hahmlet, Nanum Brush Script) -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Hahmlet:wght@600;800&family=Nanum+Brush+Script&display=swap" rel="stylesheet">
+    <!-- Tone.js (부드러운 알람 및 효과음 생성을 위한 라이브러리) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Pretendard', 'sans-serif'],
+                        serif: ['Gowun Batang', 'serif'],
+                        panbon: ['Hahmlet', 'Gowun Batang', 'serif'],
+                    },
+                    colors: {
+                        paper: {
+                            light: '#FAF8F5',
+                            DEFAULT: '#F3EFEA',
+                            dark: '#1C1917',
+                            cardDark: '#292524'
+                        },
+                        ink: {
+                            light: '#292524',
+                            muted: '#78716C',
+                            dark: '#F5F5F4'
+                        },
+                        amberWarm: {
+                            DEFAULT: '#D97706',
+                            light: '#FEF3C7',
+                            dark: '#B45309'
+                        }
+                    },
+                    keyframes: {
+                        floatMascot: {
+                            '0%, 100%': { transform: 'translateY(0px) rotate(0deg)' },
+                            '50%': { transform: 'translateY(-4px) rotate(2deg)' },
+                        },
+                        blinkEye: {
+                            '0%, 92%, 100%': { transform: 'scaleY(1)' },
+                            '96%': { transform: 'scaleY(0.1)' }
+                        },
+                        tickTock: {
+                            '0%, 100%': { transform: 'rotate(-8deg)' },
+                            '50%': { transform: 'rotate(8deg)' },
+                        },
+                        inkReveal: {
+                            '0%': { clipPath: 'inset(0 100% 0 0)', opacity: '0.2' },
+                            '100%': { clipPath: 'inset(0 0% 0 0)', opacity: '1' }
+                        },
+                        sejongWrite: {
+                            '0%': { transform: 'translate(-20px, 0px) rotate(-6deg)' },
+                            '25%': { transform: 'translate(25px, -8px) rotate(6deg)' },
+                            '50%': { transform: 'translate(70px, 2px) rotate(-5deg)' },
+                            '75%': { transform: 'translate(115px, -6px) rotate(8deg)' },
+                            '100%': { transform: 'translate(145px, 0px) rotate(0deg)' }
+                        },
+                        sejongDance: {
+                            '0%, 100%': { transform: 'translateY(0px) rotate(-7deg) scale(1)' },
+                            '25%': { transform: 'translateY(-14px) rotate(7deg) scale(1.04)' },
+                            '50%': { transform: 'translateY(0px) rotate(-7deg) scale(1)' },
+                            '75%': { transform: 'translateY(-14px) rotate(7deg) scale(1.04)' }
+                        }
+                    },
+                    animation: {
+                        floatMascot: 'floatMascot 3.2s ease-in-out infinite',
+                        tickTock: 'tickTock 1.4s ease-in-out infinite',
+                        inkReveal: 'inkReveal 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards',
+                        sejongWrite: 'sejongWrite 1.7s ease-in-out forwards',
+                        sejongDance: 'sejongDance 0.75s ease-in-out infinite'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 판본체 SVG 획 애니메이션 및 붓글씨 질감 */
+        .panbon-stroke {
+            stroke-dasharray: 420;
+            stroke-dashoffset: 420;
+            animation: drawStroke 1.8s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+        }
+        @keyframes drawStroke {
+            to { stroke-dashoffset: 0; }
+        }
+        .mascot-bubble::after {
+            content: '';
+            position: absolute;
+            left: -8px;
+            top: 50%;
+            transform: translateY(-50%);
+            border-width: 8px 8px 8px 0;
+            border-style: solid;
+            border-color: transparent #FEF3C7 transparent transparent;
+        }
+        .mascot-eye-blink {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: blinkEye 4.2s infinite;
+        }
+        .dark .mascot-bubble::after {
+            border-color: transparent #292524 transparent transparent;
+        }
+    </style>
+</head>
+<body class="bg-paper-light text-ink-light dark:bg-paper-dark dark:text-ink-dark transition-colors duration-300 min-h-screen flex flex-col selection:bg-amber-200 dark:selection:bg-amber-900">
+
+    <!-- ==================== 앱 시작 인트로 오버레이 (세종대왕 붓글씨 & 덩실덩실 춤 애니메이션) ==================== -->
+    <div id="introOverlay" class="fixed inset-0 z-50 bg-paper-light dark:bg-paper-dark flex flex-col items-center justify-center p-6 transition-opacity duration-700">
+        <div class="relative flex flex-col items-center">
+            <!-- 세종대왕 캐릭터 (입체 그라데이션 + 초롱초롱한 눈망울 + 붓 들고 글씨 쓰고 춤추기) -->
+            <div id="sejongWrapper" class="relative mb-2 animate-sejongWrite">
+                <svg class="w-32 h-32 drop-shadow-lg" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <radialGradient id="introFaceGrad" cx="42%" cy="38%" r="60%">
+                            <stop offset="0%" stop-color="#FFFBEB"/>
+                            <stop offset="65%" stop-color="#FDE68A"/>
+                            <stop offset="100%" stop-color="#F59E0B"/>
+                        </radialGradient>
+                        <linearGradient id="introRobeGrad" x1="28" y1="60" x2="92" y2="108" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#EF4444"/>
+                            <stop offset="55%" stop-color="#DC2626"/>
+                            <stop offset="100%" stop-color="#991B1B"/>
+                        </linearGradient>
+                        <radialGradient id="introGoldGrad" cx="35%" cy="35%" r="65%">
+                            <stop offset="0%" stop-color="#FEF08A"/>
+                            <stop offset="60%" stop-color="#F59E0B"/>
+                            <stop offset="100%" stop-color="#B45309"/>
+                        </radialGradient>
+                        <linearGradient id="introHatGrad" x1="40" y1="15" x2="80" y2="42" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#44403C"/>
+                            <stop offset="100%" stop-color="#1C1917"/>
+                        </linearGradient>
+                    </defs>
+                    <!-- 익선관 양쪽 날개 (반투명 겹침 표현) -->
+                    <path d="M38 31C26 29 24 19 33 19C38 19 40 25 40 30" fill="url(#introHatGrad)" stroke="#0C0A09" stroke-width="1.5"/>
+                    <path d="M82 31C94 29 96 19 87 19C82 19 80 25 80 30" fill="url(#introHatGrad)" stroke="#0C0A09" stroke-width="1.5"/>
+                    <!-- 익선관 (왕의 모자) -->
+                    <path d="M39 34C39 21 81 21 81 34V42H39V34Z" fill="url(#introHatGrad)"/>
+                    <path d="M46 24C46 15 74 15 74 24V31H46V24Z" fill="url(#introHatGrad)"/>
+                    <path d="M47 22C54 18 66 18 73 22" stroke="#78716C" stroke-width="1.2" stroke-linecap="round"/>
+                    <!-- 귀 -->
+                    <circle cx="43" cy="49" r="3.5" fill="#FCD34D" stroke="#92400E" stroke-width="1.5"/>
+                    <circle cx="77" cy="49" r="3.5" fill="#FCD34D" stroke="#92400E" stroke-width="1.5"/>
+                    <!-- 입체 얼굴 -->
+                    <circle cx="60" cy="48" r="17" fill="url(#introFaceGrad)" stroke="#92400E" stroke-width="2"/>
+                    <!-- 초롱초롱한 눈 & 하이라이트 -->
+                    <g class="mascot-eye-blink">
+                        <ellipse cx="53" cy="46" rx="2.8" ry="3.2" fill="#292524"/>
+                        <circle cx="52" cy="44.8" r="1.1" fill="#FFFFFF"/>
+                        <circle cx="54" cy="47.2" r="0.5" fill="#FFFFFF"/>
+                        <ellipse cx="67" cy="46" rx="2.8" ry="3.2" fill="#292524"/>
+                        <circle cx="66" cy="44.8" r="1.1" fill="#FFFFFF"/>
+                        <circle cx="68" cy="47.2" r="0.5" fill="#FFFFFF"/>
+                    </g>
+                    <!-- 인자한 눈썹 -->
+                    <path d="M50 41.5C52 40.3 54.5 40.3 56 41.5" stroke="#78350F" stroke-width="1.6" stroke-linecap="round"/>
+                    <path d="M64 41.5C65.5 40.3 68 40.3 70 41.5" stroke="#78350F" stroke-width="1.6" stroke-linecap="round"/>
+                    <!-- 발그레한 볼 터치 -->
+                    <ellipse cx="48.5" cy="50.5" rx="3.2" ry="1.8" fill="#FB7185" opacity="0.55"/>
+                    <ellipse cx="71.5" cy="50.5" rx="3.2" ry="1.8" fill="#FB7185" opacity="0.55"/>
+                    <!-- 왕의 수염 & 인자한 미소 -->
+                    <path d="M56 53.5C58 55.8 62 55.8 64 53.5" stroke="#78350F" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M60 56.5V65M57.2 57.5L55.5 64M62.8 57.5L64.5 64" stroke="#44403C" stroke-width="1.6" stroke-linecap="round"/>
+                    <!-- 붉은 곤룡포 (몸통 + 흰 깃) -->
+                    <path d="M35 66C35 60 85 60 85 66L93 105H27L35 66Z" fill="url(#introRobeGrad)" stroke="#7F1D1D" stroke-width="2"/>
+                    <path d="M49 62L60 72L71 62" stroke="#FFFBEB" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                    <!-- 금색 보 (가슴 용무늬 원형 장식) -->
+                    <circle cx="60" cy="82" r="8.5" fill="url(#introGoldGrad)" stroke="#FEF08A" stroke-width="1.5"/>
+                    <path d="M55.5 82C58 78.5 62 78.5 64.5 82C62 85.5 58 85.5 55.5 82Z" fill="#FFFBEB"/>
+                    <!-- 덩실덩실 소매 팔 (왼쪽 + 흰 소매끝) -->
+                    <path d="M35 68L17 57L21 72L35 78" fill="url(#introRobeGrad)" stroke="#7F1D1D" stroke-width="2" stroke-linejoin="round"/>
+                    <path d="M17 57L21 72" stroke="#FFFBEB" stroke-width="3" stroke-linecap="round"/>
+                    <!-- 붓을 쥔 오른쪽 소매 팔 -->
+                    <path d="M85 68L103 59L99 74L85 78" fill="url(#introRobeGrad)" stroke="#7F1D1D" stroke-width="2" stroke-linejoin="round"/>
+                    <path d="M103 59L99 74" stroke="#FFFBEB" stroke-width="3" stroke-linecap="round"/>
+                    <!-- 붓 (대나무 자루 + 먹물 붓끝) -->
+                    <line x1="101" y1="53" x2="113" y2="87" stroke="#92400E" stroke-width="3.5" stroke-linecap="round"/>
+                    <path d="M113 87L116 96L109 93Z" fill="#1C1917"/>
+                    <!-- 버선발 -->
+                    <path d="M44 105V112C44 112 37 113 35 110" stroke="#FFFBEB" stroke-width="4" stroke-linecap="round"/>
+                    <path d="M76 105V112C76 112 83 113 85 110" stroke="#FFFBEB" stroke-width="4" stroke-linecap="round"/>
+                </svg>
+                <span id="sejongSpeechBadge" class="absolute -top-3 -right-12 bg-amber-600 text-white text-[11px] font-bold px-2.5 py-1 rounded-full shadow-md whitespace-nowrap">
+                    ✍️ 쓱쓱~ 책이머!
+                </span>
+            </div>
+
+            <!-- 판본체 서체로 한 획씩 쓰이는 듯한 "책이머!" 타이틀 -->
+            <div class="animate-inkReveal text-center mt-2">
+                <h1 class="font-panbon text-5xl sm:text-6xl font-extrabold tracking-widest text-stone-900 dark:text-amber-100 drop-shadow-sm">
+                    책이머!
+                </h1>
+                <p id="introSubtext" class="opacity-0 transition-opacity duration-500 font-serif text-sm text-amber-800 dark:text-amber-300 mt-2">
+                    책장을 넘기는 고요한 시간의 벗
+                </p>
+            </div>
+
+            <button id="skipIntroBtn" type="button" class="mt-6 px-4 py-1.5 rounded-full text-xs text-stone-500 dark:text-stone-400 hover:bg-stone-200/70 dark:hover:bg-stone-800 transition-colors">
+                바로 시작하기 →
+            </button>
+        </div>
+    </div>
+    <!-- 상단 헤더 (스크롤 시에도 상단에 책이머 로고 고정) -->
+    <header class="sticky top-0 z-30 w-full bg-paper-light/90 dark:bg-paper-dark/90 backdrop-blur-md border-b border-stone-200/70 dark:border-stone-800 transition-colors duration-300">
+        <div class="w-full max-w-2xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-2">
+        <!-- 책 스케치 로고 + 앱 이름 -->
+        <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-2xl bg-amber-100/90 dark:bg-amber-950/80 border border-amber-300/80 dark:border-amber-800 flex items-center justify-center shadow-sm">
+                <svg class="w-6 h-6" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M18 9.5C14.5 7.5 8.5 7.5 4.5 9V26.5C8.5 25 14.5 25 18 27" stroke="#92400E" class="dark:stroke-amber-400" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M18 9.5C21.5 7.5 27.5 7.5 31.5 9V26.5C27.5 25 21.5 25 18 27" stroke="#92400E" class="dark:stroke-amber-400" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M18 9.5V27" stroke="#92400E" class="dark:stroke-amber-400" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M24 8.2V13.5L25.5 12.2L27 13.5V8" stroke="#D97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="font-panbon text-xl font-extrabold tracking-tight text-stone-900 dark:text-stone-100 leading-none">
+                    책이머
+                </h1>
+                <p class="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">나만의 독서 타이머 & 알람</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- 사용법 튜토리얼 열기 버튼 -->
+            <button id="openTutorialBtn" class="p-2.5 rounded-xl bg-amber-100/80 dark:bg-amber-950/60 hover:bg-amber-200 dark:hover:bg-amber-900 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-semibold flex items-center gap-1 transition-all" title="책이머 사용법 보기">
+                <span>📘</span>
+                <span class="hidden sm:inline">사용법</span>
+            </button>
+
+            <!-- 목표 달성 배지 -->
+            <div class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-100/70 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 text-xs font-semibold text-amber-800 dark:text-amber-300" title="오늘의 독서 목표 달성률">
+                <span>🎯</span>
+                <span id="dailyGoalBadge">오늘 0 / 30분</span>
+            </div>
+
+            <!-- 연속 독서 스트릭 배지 -->
+            <div class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-orange-100/80 dark:bg-orange-950/60 border border-orange-200 dark:border-orange-800/60 text-xs font-bold text-orange-700 dark:text-orange-300" title="연속 독서 일수">
+                <span>🔥</span>
+                <span id="streakBadge">0일 연속</span>
+            </div>
+
+            <!-- 다크모드 / 야간 독서등 모드 토글 -->
+            <button id="themeToggle" class="p-2.5 rounded-xl bg-stone-200/70 dark:bg-stone-800 hover:bg-stone-300/70 dark:hover:bg-stone-700 transition-all text-stone-700 dark:text-amber-300 flex items-center gap-1.5 text-xs font-medium" aria-label="야간 독서 모드 전환">
+                <span id="themeIcon">🌙</span>
+                <span id="themeText" class="hidden sm:inline">야간 독서등</span>
+            </button>
+        </div>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 영역 -->
+    <main class="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-5 flex flex-col gap-5">
+        
+        <!-- ==================== 마스코트 응원 위젯 (캐릭터 선택 가능) ==================== -->
+        <div class="bg-gradient-to-r from-amber-50/90 to-paper dark:from-stone-900 dark:to-paper-cardDark rounded-3xl p-4 border border-amber-200/80 dark:border-stone-800 flex items-center gap-4 shadow-sm">
+            <!-- 마스코트 캐릭터 SVG 영역 -->
+            <button id="mascotCharacterBtn" class="shrink-0 relative group focus:outline-none" title="마스코트를 눌러 응원 듣기!">
+                <div id="mascotSvgContainer" class="w-16 h-16 animate-floatMascot drop-shadow-sm group-hover:scale-105 transition-transform">
+                    <!-- 자바스크립트로 선택된 캐릭터 SVG 렌더링 -->
+                </div>
+                <span id="mascotBadgeName" class="absolute -bottom-1 left-1/2 -translate-x-1/2 text-[10px] font-bold px-2 py-0.2 rounded-full bg-amber-600 text-white shadow-sm whitespace-nowrap">
+                    타이머
+                </span>
+            </button>
+
+            <!-- 마스코트 말풍선 -->
+            <div class="relative flex-1 bg-amber-100/90 dark:bg-stone-800 rounded-2xl p-3.5 mascot-bubble border border-amber-200/70 dark:border-stone-700">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                    <span id="mascotSpeakerTitle" class="text-[11px] font-bold text-amber-800 dark:text-amber-400">🕰️ 시계 요정 '타이머'의 응원</span>
+                    <div class="flex items-center gap-2">
+                        <button id="openMascotPickerBtn" type="button" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/80 dark:bg-stone-700 text-amber-700 dark:text-amber-300 border border-amber-300/70 dark:border-stone-600 hover:bg-amber-200/60 transition-colors">
+                            캐릭터 변경 ▾
+                        </button>
+                        <button id="nextMascotMsgBtn" type="button" class="text-[11px] text-stone-500 hover:text-amber-700 dark:hover:text-amber-300 transition-colors">
+                            응원 ↻
+                        </button>
+                    </div>
+                </div>
+                <p id="mascotSpeech" class="font-serif text-sm text-stone-800 dark:text-stone-100 leading-snug">
+                    "똑딱똑딱! 오늘도 책장을 펼친 당신이 정말 멋져요. 한 줄씩 천천히 함께 읽어요!"
+                </p>
+            </div>
+        </div>
+
+        <!-- 캐릭터 선택 드로어 패널 -->
+        <div id="mascotPickerPanel" class="hidden bg-white dark:bg-paper-cardDark rounded-3xl p-4 border border-amber-300/80 dark:border-stone-700 shadow-md flex-col gap-3">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-stone-700 dark:text-stone-200">🎭 함께 독서할 책이머 메이트 선택</span>
+                <button id="closeMascotPickerBtn" type="button" class="text-xs text-stone-400 hover:text-stone-700 dark:hover:text-stone-200">닫기 ✕</button>
+            </div>
+            <div id="mascotGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <!-- 자바스크립트로 4종 캐릭터 카드 렌더링 -->
+            </div>
+        </div>
+
+        <!-- 탭 내비게이션 (4개 탭으로 확장: 타이머 / 알람 / 서재 / 독서 도구) -->
+        <nav class="grid grid-cols-4 gap-1.5 p-1.5 bg-stone-200/70 dark:bg-stone-800/80 rounded-2xl">
+            <button data-tab="timer" class="tab-btn active py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-stone-700 text-stone-900 dark:text-white shadow-sm">
+                ⏱️ 타이머
+            </button>
+            <button data-tab="alarm" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-medium transition-all text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200">
+                ⏰ 알람
+            </button>
+            <button data-tab="records" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-medium transition-all text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200">
+                📚 서재
+            </button>
+            <button data-tab="tools" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-medium transition-all text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200">
+                🔖 도구함
+            </button>
+        </nav>
+
+        <!-- ==================== 1. 독서 타이머 섹션 ==================== -->
+        <section id="tab-timer" class="tab-content flex flex-col gap-5">
+            <!-- 현재 읽고 있는 책 및 페이지 입력 카드 -->
+            <div class="bg-white dark:bg-paper-cardDark rounded-3xl p-5 border border-stone-200/80 dark:border-stone-800 shadow-sm flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <label for="bookTitleInput" class="text-xs font-semibold text-stone-500 dark:text-stone-400">지금 펼친 책 & 백색소음 ASMR</label>
+                    <!-- ASMR 3종 선택 -->
+                    <div class="flex items-center gap-1.5">
+                        <select id="ambientTypeSelect" class="text-xs bg-paper-light dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-lg px-2 py-1 focus:outline-none">
+                            <option value="fireplace">🔥 타닥타닥 장작불</option>
+                            <option value="rain">🌧️ 창밖 빗소리</option>
+                            <option value="cafe">☕ 고요한 서재 바람</option>
+                        </select>
+                        <button id="ambientSoundBtn" class="px-2.5 py-1 rounded-lg border border-stone-200 dark:border-stone-700 bg-paper-light dark:bg-stone-900 text-xs font-medium text-stone-600 dark:text-stone-300 hover:border-amber-400 transition-all flex items-center gap-1">
+                            <span id="ambientIcon">🔇</span>
+                            <span id="ambientStatusText">끔</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input type="text" id="bookTitleInput" placeholder="책 제목 (예: 데미안)" 
+                        class="sm:col-span-2 bg-paper-light dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/50 transition-all">
+                    <div class="flex items-center gap-1 bg-paper-light dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl px-2.5 py-2">
+                        <span class="text-xs text-stone-400">p.</span>
+                        <input type="number" id="bookPageInput" min="0" placeholder="현재" 
+                            class="w-full bg-transparent text-xs sm:text-sm focus:outline-none text-center">
+                        <span class="text-xs text-stone-400">/</span>
+                        <input type="number" id="bookTotalPageInput" min="1" placeholder="전체" 
+                            class="w-full bg-transparent text-xs sm:text-sm focus:outline-none text-center">
+                    </div>
+                </div>
+                <!-- 책 독서 진도율 게이지 -->
+                <div id="bookProgressWrapper" class="hidden flex-col gap-1 pt-1">
+                    <div class="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
+                        <span id="bookProgressLabel">독서 진도율 0%</span>
+                        <button id="markBookFinishedBtn" type="button" class="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">
+                            🏆 완독 책장에 등록
+                        </button>
+                    </div>
+                    <div class="w-full h-2 bg-stone-200 dark:bg-stone-800 rounded-full overflow-hidden">
+                        <div id="bookProgressBar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 메인 타이머 디스플레이 카드 -->
+            <div class="bg-white dark:bg-paper-cardDark rounded-3xl p-6 sm:p-8 border border-stone-200/80 dark:border-stone-800 shadow-sm flex flex-col items-center">
+                <!-- 모드 선택 (목표 시간 / 자유 스톱워치 / 뽀모도로 독서) -->
+                <div class="flex flex-wrap justify-center items-center gap-1.5 mb-6 bg-paper-light dark:bg-stone-900 p-1 rounded-xl border border-stone-200/60 dark:border-stone-800">
+                    <button id="modeCountdown" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white transition-all">목표 타이머</button>
+                    <button id="modePomodoro" class="px-3 py-1.5 rounded-lg text-xs font-medium text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white transition-all">🍅 25+5 뽀모도로</button>
+                    <button id="modeStopwatch" class="px-3 py-1.5 rounded-lg text-xs font-medium text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white transition-all">자유 스톱워치</button>
+                </div>
+
+                <!-- 원형 프로그레스 & 시간 표시 -->
+                <div class="relative w-60 h-60 sm:w-64 sm:h-64 flex items-center justify-center mb-6">
+                    <svg class="w-full h-full -rotate-90 transform" viewBox="0 0 100 100">
+                        <!-- 배경 원 -->
+                        <circle cx="50" cy="50" r="44" stroke="currentColor" stroke-width="4" fill="transparent" class="text-stone-200 dark:text-stone-800" />
+                        <!-- 진행 원 -->
+                        <circle id="timerProgressRing" cx="50" cy="50" r="44" stroke="currentColor" stroke-width="4.5" fill="transparent" 
+                            stroke-dasharray="276.46" stroke-dashoffset="0" stroke-linecap="round"
+                            class="text-amber-600 dark:text-amber-500 transition-all duration-500" />
+                    </svg>
+                    
+                    <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                        <span id="timerStatusBadge" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 mb-2">
+                            독서 준비 완료
+                        </span>
+                        <div id="timerDisplay" class="text-4xl sm:text-5xl font-bold tracking-tight font-mono text-stone-800 dark:text-stone-100">
+                            30:00
+                        </div>
+                        <p id="timerSubText" class="text-xs text-stone-400 mt-2 font-serif">목표 집중 시간</p>
+                    </div>
+                </div>
+
+                <!-- 프리셋 시간 버튼 (카운트다운 모드 전용) -->
+                <div id="presetContainer" class="flex flex-wrap justify-center gap-2 mb-6">
+                    <button data-minutes="15" class="preset-btn px-3.5 py-1.5 rounded-xl text-xs font-medium bg-paper-light dark:bg-stone-800 border border-stone-200 dark:border-stone-700 hover:border-amber-500 transition-all">15분</button>
+                    <button data-minutes="30" class="preset-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-100/80 dark:bg-amber-900/40 border border-amber-400 text-amber-900 dark:text-amber-200 transition-all">30분</button>
+                    <button data-minutes="45" class="preset-btn px-3.5 py-1.5 rounded-xl text-xs font-medium bg-paper-light dark:bg-stone-800 border border-stone-200 dark:border-stone-700 hover:border-amber-500 transition-all">45분</button>
+                    <button data-minutes="60" class="preset-btn px-3.5 py-1.5 rounded-xl text-xs font-medium bg-paper-light dark:bg-stone-800 border border-stone-200 dark:border-stone-700 hover:border-amber-500 transition-all">60분</button>
+                    <div class="flex items-center gap-1 bg-paper-light dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl px-2">
+                        <input type="number" id="customMinutesInput" min="1" max="300" placeholder="직접" class="w-12 py-1 text-xs text-center bg-transparent focus:outline-none">
+                        <button id="setCustomMinutesBtn" class="text-xs font-semibold text-amber-600 dark:text-amber-400 pr-1">분 설정</button>
+                    </div>
+                </div>
+
+                <!-- 컨트롤 버튼 -->
+                <div class="flex items-center gap-3 w-full max-w-xs">
+                    <button id="startPauseBtn" class="flex-1 py-3.5 px-6 rounded-2xl bg-amber-600 hover:bg-amber-700 active:scale-[0.99] text-white font-semibold text-sm shadow-md shadow-amber-600/20 transition-all flex items-center justify-center gap-2">
+                        <span id="startPauseIcon">▶</span>
+                        <span id="startPauseText">독서 시작</span>
+                    </button>
+                    <button id="resetTimerBtn" class="p-3.5 rounded-2xl bg-stone-200/80 dark:bg-stone-800 hover:bg-stone-300 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 transition-all" title="초기화">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    </button>
+                    <button id="finishSaveBtn" class="p-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white transition-all hidden" title="지금까지 읽은 시간 기록하기">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                    </button>
+                </div>
+
+                <!-- 독서 기분 태그 & 몰입 독서등 모드 -->
+                <div class="w-full mt-5 pt-4 border-t border-stone-200/70 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1" id="moodSelector">
+                        <span class="text-[11px] text-stone-400 mr-1">독서 기분:</span>
+                        <button type="button" data-mood="🌿 평온" class="mood-btn active px-2 py-1 rounded-lg text-xs bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 font-semibold transition-all">🌿 평온</button>
+                        <button type="button" data-mood="💡 영감" class="mood-btn px-2 py-1 rounded-lg text-xs bg-paper-light dark:bg-stone-800 text-stone-500 transition-all">💡 영감</button>
+                        <button type="button" data-mood="😊 감동" class="mood-btn px-2 py-1 rounded-lg text-xs bg-paper-light dark:bg-stone-800 text-stone-500 transition-all">😊 감동</button>
+                        <button type="button" data-mood="🔥 몰입" class="mood-btn px-2 py-1 rounded-lg text-xs bg-paper-light dark:bg-stone-800 text-stone-500 transition-all">🔥 몰입</button>
+                    </div>
+                    <button id="focusSpotlightBtn" type="button" class="px-3 py-1.5 rounded-xl bg-stone-800 dark:bg-amber-950 text-amber-200 text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1">
+                        <span>🕯️</span>
+                        <span>몰입 독서등</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 오늘 읽은 책의 좋은 문장 바로 남기기 카드 -->
+            <div class="bg-white dark:bg-paper-cardDark rounded-3xl p-5 border border-stone-200/80 dark:border-stone-800 shadow-sm flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold flex items-center gap-1.5 text-stone-800 dark:text-stone-100">
+                        <span>✒️</span> 오늘 읽은 책의 좋은 문장 남기기
+                    </h3>
+                    <span id="todayQuoteCountBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300">
+                        오늘 0문장 기록
+                    </span>
+                </div>
+                <textarea id="quickQuoteInput" rows="2" placeholder="독서 중 마음에 와닿은 문장이나 짧은 단상을 바로 남겨보세요..." 
+                    class="w-full bg-paper-light dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-2xl px-4 py-2.5 text-sm font-serif focus:outline-none focus:ring-2 focus:ring-amber-500/50 transition-all"></textarea>
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] text-stone-400 truncate">* 상단에 입력한 책 제목과 현재 쪽수가 함께 저장됩니다</span>
+                    <button id="saveQuickQuoteBtn" type="button" class="shrink-0 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-sm transition-all">
+                        + 오늘 문장 저장
+                    </button>
+                </div>
+                <!-- 오늘 남긴 문장 미리보기 -->
+                <div id="todayQuotesPreview" class="flex flex-col gap-2"></div>
+            </div>
+        </section>
+
+        <!-- ==================== 2. 독서 알람 섹션 ==================== -->
+        <section id="tab-alarm" class="tab-content hidden flex-col gap-5">
+            <!-- 현재 시각 카드 -->
+            <div class="bg-white dark:bg-paper-cardDark rounded-3xl p-6 border border-stone-200/80 dark:border-stone-800 shadow-sm text-center">
+                <p class="text-xs font-medium text-stone-400 mb-1">현재 시각</p>
+                <div id="liveClock" class="text-3xl sm:text-4xl font-bold font-mono tracking-wider text-stone-800 dark:text-stone-100">
+                    오후 10:00:00
+                </div>
+                <p class="text-xs text-stone-500 dark:text-stone-400 mt-2">12가지 감성 벨소리로 매일 책 펼치는 시간을 알려드려요</p>
+            </div>
+
+            <!-- 새 알람 추가 폼 -->
+            <div class="bg-white dark:bg-paper-cardDark rounded-3xl p-5 sm:p-6 border border-stone-200/80 dark:border-stone-800 shadow-sm flex flex-col gap-4">
+                <h2 class="text-base font-bold flex items-center gap-2">
+                    <span>🔔</span> 새 독서 알람 등록
+                </h2>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1.5">알람 시간</label>
+                        <input type="time" id="alarmTimeInput" value="21:30" 
+                            class="w-full bg-paper-light dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl px-4 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-500/50">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1.5">알람 벨소리 (12종 선택)</label>
+                        <div class="flex gap-2">
+                            <select id="alarmSoundSelect" class="flex-1 bg-paper-light dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/50">
+                                <option value="windchime">1. 🎐 처마 끝 맑은 풍경</option>
+                                <option value="piano">2. 🎹 잔잔한 새벽 피아노</option>
+                                <option value="musicbox">3. 🎶 따뜻한 나무 오르골</option>
+                                <option value="harp">4. 🪕 물결치는 하프 아르페지오</option>
+                                <option value="singingbowl">5. 🥣 깊은 울림 싱잉볼</option>
+                                <option value="morningbird">6. 🐦 아침 숲속 뻐꾸기</option>
+                                <option value="celesta">7. ✨ 별빛 첼레스타</option>
+                                <option value="marimba">8. 🪵 포근한 마림바</option>
+                                <option value="librarybell">9. 🔔 고전 도서관 호출벨</option>
+                                <option value="raindrop">10. 💧 나뭇잎 빗방울 멜로디</option>
+                                <option value="guitar">11. 🎸 어쿠스틱 기타 하모닉스</option>
+                                <option value="fanfare">12. 📖 책장 여는 밝은 팡파르</option>
+                            </select>
+                            <button id="previewSoundBtn" type="button" class="px-3.5 py-2.5 rounded-xl bg-amber-100 dark:bg-amber-950/70 hover:bg-amber-200 dark:hover:bg-amber-900 text-amber-800 dark:text-amber-300 text-xs font-semibold transition-colors" title="미리듣기">
+                                🔊 듣기
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1.5">알람 메모 (책 제목이나 다짐)</label>
+                    <input type="text" id="alarmLabelInput" placeholder="예: 잠들기 전 20분 독서하기" 
+                        class="w-full bg-paper-light dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/50">
+                </div>
+
+                <!-- 요일 선택 -->
+                <div>
+                    <label class="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1.5">반복 요일</label>
+                    <div class="flex justify-between gap-1" id="daySelector">
+                        <button type="button" data-day="1" class="day-toggle active flex-1 py-2 rounded-xl text-xs font-semibold bg-amber-600 text-white transition-all">월</button>
+                        <button type="button" data-day="2" class="day-toggle active flex-1 py-2 rounded-xl text-xs font-semibold bg-amber-600 text-white transition-all">화</button>
+                        <button type="button" data-day="3" class="day-toggle active flex-1 py-2 rounded-xl text-xs font-semibold bg-amber-600 text-white transition-all">수</button>
+                        <button type="button" data-day="4" class="day-toggle active flex-1 py-2 rounded-xl text-xs font-semibold bg-amber-600 text-white transition-all">목</button>
+                        <button type="button" data-day="5" class="day-toggle active flex-1 py-2 rounded-xl text-xs font-semibold bg-amber-600 text-white transition-all">금</button>
+                        <button type="button" data-day="6" class="day-toggle flex-1 py-2 rounded-xl text-xs font-medium bg-paper-light dark:bg-stone-800 text-stone-500 transition-all">토</button>
+                        <button type="button" data-day="0" class="day-toggle flex-1 py-2 rounded-xl text-xs font-medium bg-paper-light dark:bg-stone-800 text-stone-500 transition-all">일</button>
+                    </div>
+                </div>
+
+                <button id="addAlarmBtn" class="w-full py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm shadow-sm transition-all mt-1">
+                    + 독서 알람 추가하기
+                </button>
+            </div>
+
+            <!-- 등록된 알람 목록 -->
+            <div class="flex flex-col gap-3" id="alarmListContainer">
+                <!-- 자바스크립트로 알람 카드 렌더링 -->
+            </div>
+        </section>
+
+        <!-- ==================== 3. 독서 서재 (기록 & 목표) 섹션 ==================== -->
+        <section id="tab-records" class="tab-content hidden flex-col gap-5">
+            <!-- 일일 독서 목표 설정 및 게이지 -->
+            <div class="bg-white dark:bg-paper-cardDark rounded-3xl p-5 border border-stone-200/80 dark:border-stone-800 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-stone-700 dark:text-stone-200">🎯 오늘의 독서 목표 달성도</span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs text-stone-400">일일 목표:</span>
+                        <select id="dailyGoalSelect" class="text-xs font-semibold bg-paper-light dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-lg px-2 py-1">
+                            <option value="15">15분</option>
+                            <option value="30" selected>30분</option>
+                            <option value="60">60분</option>
+                            <option value="90">90분</option>
+                            <option value="120">120분</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="w-full h-3 bg-stone-200 dark:bg-stone-800 rounded-full overflow-hidden">
+                    <div id="dailyGoalBar" class="h-full bg-amber-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <p id="dailyGoalDesc" class="text-xs text-stone-500 dark:text-stone-400 mt-2">오늘 0분 읽었어요! 조금만 더 읽어볼까요?</p>
+            </div>
+
+            <!-- 통계 요약 카드 -->
+            <div class="grid grid-cols-4 gap-2">
+                <div class="bg-white dark:bg-paper-cardDark rounded-2xl p-3.5 border border-stone-200/80 dark:border-stone-800 shadow-sm">
+                    <p class="text-[11px] text-stone-500 dark:text-stone-400 mb-1">누적 독서</p>
+                    <p id="totalReadTimeStat" class="text-base sm:text-lg font-bold text-amber-600 dark:text-amber-400">0분</p>
+                </div>
+                <div class="bg-white dark:bg-paper-cardDark rounded-2xl p-3.5 border border-stone-200/80 dark:border-stone-800 shadow-sm">
+                    <p class="text-[11px] text-stone-500 dark:text-stone-400 mb-1">연속 독서</p>
+                    <p id="streakStat" class="text-base sm:text-lg font-bold text-orange-600 dark:text-orange-400">0일</p>
+                </div>
+                <div class="bg-white dark:bg-paper-cardDark rounded-2xl p-3.5 border border-stone-200/80 dark:border-stone-800 shadow-sm">
+                    <p class="text-[11px] text-stone-500 dark:text-stone-400 mb-1">완독한 책</p>
+                    <p id="finishedBooksStat" class="text-base sm:text-lg font-bold text-indigo-600 dark:text-indigo-400">0권</p>
+                </div>
+                <div class="bg-white dark:bg-paper-cardDark rounded-2xl p-3.5 border border-stone-200/80 dark:border-stone-800 shadow-sm">
+                    <p class="text-[11px] text-stone-500 dark:text-stone-400 mb-1">수집 문장</p>
+                    <p id="totalQuotesStat" class="text-base sm:text-lg font-bold text-emerald-600 dark:text-emerald-400">0개</p>
+                </div>
+            </div>
+
+            <!-- 최근 7일 주간 독서 통계 차트 -->
+            <div class="bg-white dark:bg-paper-cardDark rounded-3xl p-5 border border-stone-200/80 dark:border-stone-800 shadow-sm">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-bold flex items-center gap-1.5"><span>📊</span> 최근 7일 주간 독서 리포트</h2>
+                    <span id="weeklyTotalText" class="text-xs text-stone-500 dark:text-stone-400">주간 합계 0분</span>
+                </div>
+                <div id="weeklyChartContainer" class="grid grid-cols-7 gap-2 items-end h-28 pt-4 px-1">
+                    <!-- 주간 막대 그래프 렌더링 -->
+                </div>
+            </div>
+
+            <!-- 독서 업적 뱃지 진열장 -->
+            <div class="bg-white dark:bg-paper-cardDark rounded-3xl p-5 border border-stone-200/80 dark:border-stone-800 shadow-sm">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-bold flex items-center gap-1.5"><span>🏅</span> 나의 독서 업적 뱃지</h2>
+                    <span id="badgeCountText" class="text-xs text-amber-600 dark:text-amber-400 font-semibold">0 / 6 달성</span>
+                </div>
+                <div id="badgesGrid" class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                    <!-- 업적 뱃지 렌더링 -->
+                </div>
+            </div>
+
+            <!-- 완독한 책장 -->
+            <div class="bg-white dark:bg-paper-cardDark rounded-3xl p-5 border border-stone-200/80 dark:border-stone-800 shadow-sm">
+                <h2 class="text-sm font-bold mb-3 flex items-center gap-1.5"><span>📚</span> 완독한 책장</h2>
+                <div id="finishedBooksList" class="flex flex-wrap gap-2">
+                    <!-- 완독 도서 태그 렌더링 -->
+                </div>
+            </div>
+
+            <!-- 책별 읽은 시간 요약 -->
+            <div class="bg-white dark:bg-paper-cardDark rounded-3xl p-5 border border-stone-200/80 dark:border-stone-800 shadow-sm">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-bold flex items-center gap-1.5"><span>📘</span> 책별 읽은 시간</h2>
+                    <span id="bookCountBadge" class="text-xs text-stone-400">총 0권</span>
+                </div>
+                <div id="bookStatsList" class="flex flex-col gap-2.5">
+                    <!-- 책별 누적 시간 렌더링 -->
+                </div>
+            </div>
+
+            <!-- 독서 기록 리스트 -->
+            <div class="bg-white dark:bg-paper-cardDark rounded-3xl p-5 sm:p-6 border border-stone-200/80 dark:border-stone-800 shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-base font-bold">📖 나의 독서 발자취</h2>
+                    <button id="clearRecordsBtn" class="text-xs text-stone-400 hover:text-red-500 transition-colors">기록 비우기</button>
+                </div>
+
+                <div id="recordsList" class="flex flex-col gap-3">
+                    <!-- 독서 기록 아이템들이 렌더링됨 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 4. 독서 도구함 (문장 수집가 & 완독 예측기) 섹션 ==================== -->
+        <section id="tab-tools" class="tab-content hidden flex-col gap-5">
+            <!-- 1) 밑줄 긋기 (독서 문장 수집 노트) -->
+            <div class="bg-white dark:bg-paper-cardDark rounded-3xl p-5 sm:p-6 border border-stone-200/80 dark:border-stone-800 shadow-sm flex flex-col gap-3">
+                <h2 class="text-base font-bold flex items-center gap-2">
+                    <span>✍️</span> 마음에 남은 문장 밑줄 긋기
+                </h2>
+                <p class="text-xs text-stone-500 dark:text-stone-400">책을 읽다 발견한 좋은 구절을 기록하고 언제든 복사해 간직하세요.</p>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input type="text" id="quoteBookInput" placeholder="책 제목" class="sm:col-span-2 bg-paper-light dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/50">
+                    <input type="text" id="quotePageInput" placeholder="쪽수 (예: p.42)" class="bg-paper-light dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/50">
+                </div>
+                <textarea id="quoteTextInput" rows="2" placeholder="기억하고 싶은 문장을 적어보세요..." class="w-full bg-paper-light dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl px-3.5 py-2.5 text-sm font-serif focus:outline-none focus:ring-2 focus:ring-amber-500/50"></textarea>
+                <button id="saveQuoteBtn" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shadow-sm transition-all">
+                    + 문장 책갈피에 저장하기
+                </button>
+
+                <div id="savedQuotesList" class="flex flex-col gap-2.5 mt-2">
+                    <!-- 저장된 문장 리스트 -->
+                </div>
+            </div>
+
+            <!-- 2) 완독 시간 계산기 -->
+            <div class="bg-white dark:bg-paper-cardDark rounded-3xl p-5 sm:p-6 border border-stone-200/80 dark:border-stone-800 shadow-sm flex flex-col gap-3">
+                <h2 class="text-base font-bold flex items-center gap-2">
+                    <span>🧮</span> 완독 예상 시간 계산기
+                </h2>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-stone-500 dark:text-stone-400 mb-1">남은 페이지 수 (쪽)</label>
+                        <input type="number" id="calcPagesInput" value="200" min="1" class="w-full bg-paper-light dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl px-3.5 py-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-stone-500 dark:text-stone-400 mb-1">1쪽당 읽는 속도 (분)</label>
+                        <input type="number" id="calcSpeedInput" value="1.5" step="0.1" min="0.2" class="w-full bg-paper-light dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl px-3.5 py-2 text-sm">
+                    </div>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-amber-50/80 dark:bg-stone-900 border border-amber-200/70 dark:border-stone-800 flex items-center justify-between">
+                    <span class="text-xs text-stone-600 dark:text-stone-400">완독까지 예상 소요 시간</span>
+                    <span id="calcResultText" class="text-base font-bold text-amber-700 dark:text-amber-400">약 5시간 0분 (하루 30분씩 10일)</span>
+                </div>
+            </div>
+
+            <!-- 3) 오늘의 독서 명언 & 사자성어 카드 -->
+            <div class="bg-gradient-to-br from-amber-50 to-stone-100 dark:from-stone-900 dark:to-paper-cardDark rounded-3xl p-5 sm:p-6 border border-amber-200/80 dark:border-stone-800 shadow-sm flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-base font-bold flex items-center gap-2"><span>📜</span> 오늘의 독서 명언 & 사자성어</h2>
+                    <button id="nextWisdomBtn" type="button" class="px-3 py-1 rounded-xl bg-amber-100 dark:bg-stone-800 text-amber-800 dark:text-amber-300 text-xs font-semibold hover:bg-amber-200 transition-colors">
+                        다음 구절 ↻
+                    </button>
+                </div>
+                <blockquote id="wisdomQuoteText" class="font-serif text-sm sm:text-base text-stone-800 dark:text-stone-100 leading-relaxed py-1">
+                    "독서백편의자현(讀書百遍義自見) — 책을 백 번 읽으면 그 뜻이 저절로 드러난다."
+                </blockquote>
+                <p id="wisdomAuthorText" class="text-xs text-amber-700 dark:text-amber-400 font-semibold text-right">
+                    - 위략(魏略) · 동우(董遇)
+                </p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 몰입 독서등(Focus Spotlight) 오버레이 -->
+    <div id="spotlightOverlay" class="fixed inset-0 z-40 hidden flex-col items-center justify-center bg-stone-950/95 text-stone-100 p-6 backdrop-blur-md">
+        <div class="w-72 h-72 rounded-full bg-amber-500/10 blur-3xl absolute pointer-events-none"></div>
+        <p class="text-xs tracking-widest text-amber-400/80 uppercase mb-2 font-semibold">🕯️ 고요한 몰입 독서등</p>
+        <h3 id="spotlightBookTitle" class="font-serif text-xl sm:text-2xl font-bold text-amber-100 mb-6 text-center">고요한 독서</h3>
+        <div id="spotlightTimerText" class="text-6xl sm:text-7xl font-mono font-bold text-amber-300 tracking-wider mb-8 drop-shadow">
+            30:00
+        </div>
+        <div class="flex items-center gap-3">
+            <button id="spotlightToggleRunBtn" class="px-6 py-3 rounded-2xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-semibold transition-all">
+                일시정지 / 재개
+            </button>
+            <button id="closeSpotlightBtn" class="px-5 py-3 rounded-2xl bg-stone-800 hover:bg-stone-700 text-stone-300 text-sm font-medium transition-all">
+                독서등 끄기
+            </button>
+        </div>
+    </div>
+
+    <!-- 알람 / 타이머 종료 모달 (alert 대체용 감성 팝업) -->
+    <div id="ringingModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-stone-900 border border-amber-300 dark:border-amber-800 rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl transform transition-all">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-amber-100 dark:bg-amber-950 flex items-center justify-center text-3xl animate-bounce">
+                📖
+            </div>
+            <h3 id="modalTitle" class="text-xl font-bold font-serif text-stone-800 dark:text-stone-100 mb-2">책 펼칠 시간이에요!</h3>
+            <p id="modalMessage" class="text-sm text-stone-600 dark:text-stone-300 mb-6 leading-relaxed">
+                설정하신 독서 시간이 되었습니다. 잠시 스마트폰을 내려놓고 책 속으로 떠나볼까요?
+            </p>
+            <div class="flex flex-col gap-2">
+                <button id="modalActionBtn" class="w-full py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm shadow-md transition-all">
+                    바로 독서 타이머 시작하기
+                </button>
+                <button id="modalSnoozeBtn" class="w-full py-2.5 rounded-2xl bg-amber-100 dark:bg-amber-950/70 hover:bg-amber-200 dark:hover:bg-amber-900 text-amber-800 dark:text-amber-300 font-semibold text-xs transition-all">
+                    ⏰ 5분만 더 읽고 알리기 (스누즈)
+                </button>
+                <button id="modalDismissBtn" class="w-full py-2.5 rounded-2xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-600 dark:text-stone-300 font-medium text-xs transition-all">
+                    알람 끄기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 하단 알림 토스트 -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-stone-900/90 dark:bg-stone-100/95 text-white dark:text-stone-900 text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-300">
+        알림 메시지
+    </div>
+
+    <!-- 사용 설명 튜토리얼 모달 -->
+    <div id="tutorialModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-stone-900 border border-amber-300/80 dark:border-amber-800 rounded-3xl max-w-md w-full p-6 shadow-2xl flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+                <span id="tutorialStepIndicator" class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">1 / 4</span>
+                <button id="closeTutorialBtn" type="button" class="text-xs text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 px-2 py-1">닫기 ✕</button>
+            </div>
+            <div class="text-center py-2">
+                <div id="tutorialIcon" class="text-4xl mb-3">⏱️</div>
+                <h3 id="tutorialTitle" class="font-panbon text-lg font-extrabold text-stone-900 dark:text-stone-100 mb-2">1단계: 나에게 맞는 독서 타이머</h3>
+                <p id="tutorialDesc" class="text-xs sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
+                    읽을 책 제목과 쪽수를 적고 <strong>목표 타이머</strong>, <strong>25+5 뽀모도로</strong>, 또는 <strong>자유 스톱워치</strong>를 선택해 독서를 시작하세요.
+                </p>
+            </div>
+            <div id="tutorialDots" class="flex justify-center gap-1.5 my-1">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-stone-300 dark:bg-stone-700"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-stone-300 dark:bg-stone-700"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-stone-300 dark:bg-stone-700"></span>
+            </div>
+            <div class="flex items-center gap-2 pt-1">
+                <button id="tutorialPrevBtn" type="button" class="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 text-xs font-semibold disabled:opacity-40 transition-all">
+                    ← 이전
+                </button>
+                <button id="tutorialNextBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-sm transition-all">
+                    다음 단계 →
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 화면 오른쪽 중간 고정 Quick Time 정사각형 버튼 (누르면 회전하며 시간 및 미니 컨트롤 전환) -->
+    <div class="fixed right-3 top-1/2 -translate-y-1/2 z-30 flex flex-col items-end gap-1.5">
+        <div id="quickTimeToggleBtn" role="button" tabindex="0" class="w-20 h-20 rounded-2xl bg-amber-500 hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-500 text-white shadow-lg shadow-amber-600/25 border border-amber-300/60 transition-transform duration-700 flex flex-col items-center justify-center p-1.5 text-center leading-tight cursor-pointer select-none">
+            <div id="quickTimeLabelFace" class="flex flex-col items-center justify-center">
+                <span class="text-lg mb-0.5">⏱️</span>
+                <span class="text-[11px] font-extrabold tracking-tight">Quick<br>Time</span>
+            </div>
+            <div id="quickTimeClockFace" class="hidden flex-col items-center justify-center font-mono w-full">
+                <span id="quickTimeClockText" class="text-[9px] font-bold text-amber-100">오후 03:00</span>
+                <span id="quickTimeTimerText" class="text-xs font-extrabold my-0.5">30:00</span>
+                <span id="quickTimeTodayText" class="text-[9px] text-amber-100/90 font-sans">오늘 0분</span>
+            </div>
+        </div>
+        <!-- 회전 후 나타나는 다기능 퀵 컨트롤 패널 -->
+        <div id="quickTimeMiniControls" class="hidden flex-col gap-1 bg-white/95 dark:bg-stone-900/95 border border-amber-300/80 dark:border-stone-700 rounded-2xl p-1.5 shadow-lg backdrop-blur-sm">
+            <!-- 1행: 시작/일시정지 & +5분 & 초기화 -->
+            <div class="flex items-center justify-end gap-1">
+                <button id="quickTimePlayPauseBtn" type="button" class="px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold transition-colors" title="시작/일시정지">
+                    ▶
+                </button>
+                <button id="quickTimeAdd5Btn" type="button" class="px-1.5 py-1 rounded-lg bg-amber-100 dark:bg-stone-800 hover:bg-amber-200 text-amber-800 dark:text-amber-300 text-[10px] font-bold transition-colors" title="5분 추가">
+                    +5m
+                </button>
+                <button id="quickTimeResetBtn" type="button" class="px-1.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 text-stone-600 dark:text-stone-300 text-[10px] font-bold transition-colors" title="타이머 초기화">
+                    ↻
+                </button>
+            </div>
+            <!-- 2행: 빠른 시간 프리셋 (15분 / 30분 / 60분) -->
+            <div class="flex items-center justify-end gap-1">
+                <button type="button" data-quick-min="15" class="quick-preset-btn px-1.5 py-0.5 rounded-md bg-paper-light dark:bg-stone-800 border border-stone-200 dark:border-stone-700 hover:border-amber-500 text-[9px] font-bold text-stone-700 dark:text-stone-200 transition-colors">
+                    15m
+                </button>
+                <button type="button" data-quick-min="30" class="quick-preset-btn px-1.5 py-0.5 rounded-md bg-paper-light dark:bg-stone-800 border border-stone-200 dark:border-stone-700 hover:border-amber-500 text-[9px] font-bold text-stone-700 dark:text-stone-200 transition-colors">
+                    30m
+                </button>
+                <button type="button" data-quick-min="60" class="quick-preset-btn px-1.5 py-0.5 rounded-md bg-paper-light dark:bg-stone-800 border border-stone-200 dark:border-stone-700 hover:border-amber-500 text-[9px] font-bold text-stone-700 dark:text-stone-200 transition-colors">
+                    60m
+                </button>
+            </div>
+            <!-- 3행: ASMR 백색소음 / 몰입 독서등 / 즉시 기록 저장 -->
+            <div class="flex items-center justify-end gap-1">
+                <button id="quickTimeAsmrBtn" type="button" class="px-1.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 hover:bg-amber-100 text-[10px] transition-colors" title="백색소음 ASMR 켜기/끄기">
+                    🔇
+                </button>
+                <button id="quickTimeSpotlightBtn" type="button" class="px-1.5 py-1 rounded-lg bg-stone-800 dark:bg-amber-950 hover:opacity-90 text-amber-200 text-[10px] transition-colors" title="몰입 독서등 켜기">
+                    🕯️
+                </button>
+                <button id="quickTimeSaveBtn" type="button" class="px-1.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold transition-colors" title="지금까지 읽은 시간 서재에 저장">
+                    💾
+                </button>
+            </div>
+            <!-- 4행: 뽀모도로 즉시 시작 / 랜덤 벨소리 / 테마 전환 / 오늘 명언 -->
+            <div class="flex items-center justify-end gap-1">
+                <button id="quickTimePomoBtn" type="button" class="px-1.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-950/70 hover:bg-rose-200 text-rose-700 dark:text-rose-300 text-[9px] font-bold transition-colors" title="25+5 뽀모도로 즉시 시작">
+                    🍅25
+                </button>
+                <button id="quickTimeBellBtn" type="button" class="px-1.5 py-1 rounded-lg bg-amber-100 dark:bg-stone-800 hover:bg-amber-200 text-[10px] transition-colors" title="감성 벨소리 들려주기">
+                    🔔
+                </button>
+                <button id="quickTimeThemeBtn" type="button" class="px-1.5 py-1 rounded-lg bg-stone-200 dark:bg-stone-700 hover:opacity-90 text-[10px] transition-colors" title="야간/주간 테마 전환">
+                    🌙
+                </button>
+                <button id="quickTimeWisdomBtn" type="button" class="px-1.5 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-950/70 hover:bg-indigo-200 text-[10px] transition-colors" title="독서 명언 한 줄 보기">
+                    📜
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1-1. 인트로 판본체 & 세종대왕 춤 애니메이션 + 첫 방문 튜토리얼 제어
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            const overlay = document.getElementById('introOverlay');
+            const subtext = document.getElementById('introSubtext');
+            const sejongWrapper = document.getElementById('sejongWrapper');
+            const sejongBadge = document.getElementById('sejongSpeechBadge');
+
+            // 1.7초 후 글씨 쓰기 동작이 끝나면 세종대왕이 신나게 덩실덩실 춤추는 모션으로 전환!
+            setTimeout(() => {
+                if (sejongWrapper) {
+                    sejongWrapper.classList.remove('animate-sejongWrite');
+                    sejongWrapper.classList.add('animate-sejongDance');
+                }
+                if (sejongBadge) {
+                    sejongBadge.textContent = '💃 얼쑤! 책 읽자!';
+                }
+                if (subtext) subtext.classList.remove('opacity-0');
+            }, 1700);
+
+            const hideIntro = () => {
+                if (!overlay || overlay.dataset.closed) return;
+                overlay.dataset.closed = 'true';
+                overlay.classList.add('opacity-0', 'pointer-events-none');
+                setTimeout(() => {
+                    overlay.remove();
+                    // 처음 방문한 사용자라면 사용법 튜토리얼 자동 표시
+                    if (!localStorage.getItem('chaekimer_tutorial_seen')) {
+                        openTutorialModal(0);
+                        localStorage.setItem('chaekimer_tutorial_seen', 'true');
+                    }
+                }, 700);
+            };
+
+            setTimeout(hideIntro, 4000);
+            document.getElementById('skipIntroBtn')?.addEventListener('click', hideIntro);
+        });
+
+        // ==========================================
+        // 1-2. 사용 설명 튜토리얼 모달 로직
+        // ==========================================
+        const TUTORIAL_STEPS = [
+            {
+                icon: '⏱️',
+                title: '1단계: 나에게 맞는 독서 타이머',
+                desc: '읽을 책 제목과 쪽수를 적고 <strong>목표 타이머</strong>, <strong>25+5 뽀모도로</strong>, 또는 <strong>자유 스톱워치</strong>를 선택해 독서를 시작하세요. 장작불·빗소리 등 3종 ASMR도 켤 수 있어요!'
+            },
+            {
+                icon: '⏰',
+                title: '2단계: 12가지 감성 독서 알람',
+                desc: '<strong>[알람]</strong> 탭에서 매일 책을 펼칠 시간과 반복 요일을 등록해보세요. 풍경·싱잉볼·하프 등 <strong>12가지 벨소리</strong>를 미리 듣고 고를 수 있습니다.'
+            },
+            {
+                icon: '📚',
+                title: '3단계: 일일 목표 & 서재 발자취',
+                desc: '타이머를 완료하면 읽은 시간이 <strong>[서재]</strong> 탭에 자동 저장됩니다. 나만의 하루 독서 목표(15분~120분)를 세우고 달성률을 채워보세요!'
+            },
+            {
+                icon: '🔖',
+                title: '4단계: 문장 밑줄 긋기 & 완독 계산기',
+                desc: '<strong>[도구함]</strong> 탭에서는 마음에 남은 책 속 문장을 저장해 복사할 수 있고, 남은 페이지 수를 입력해 <strong>완독까지 며칠이 걸릴지</strong> 계산해 볼 수도 있습니다.'
+            }
+        ];
+        let currentTutorialStep = 0;
+
+        function openTutorialModal(stepIndex = 0) {
+            currentTutorialStep = stepIndex;
+            renderTutorialStep();
+            const modal = document.getElementById('tutorialModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeTutorialModal() {
+            const modal = document.getElementById('tutorialModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function renderTutorialStep() {
+            const step = TUTORIAL_STEPS[currentTutorialStep];
+            document.getElementById('tutorialStepIndicator').textContent = `${currentTutorialStep + 1} / ${TUTORIAL_STEPS.length}`;
+            document.getElementById('tutorialIcon').textContent = step.icon;
+            document.getElementById('tutorialTitle').textContent = step.title;
+            document.getElementById('tutorialDesc').innerHTML = step.desc;
+
+            const dots = document.getElementById('tutorialDots').children;
+            Array.from(dots).forEach((dot, idx) => {
+                dot.className = idx === currentTutorialStep
+                    ? 'w-2.5 h-2.5 rounded-full bg-amber-600 transition-all'
+                    : 'w-2.5 h-2.5 rounded-full bg-stone-300 dark:bg-stone-700 transition-all';
+            });
+
+            document.getElementById('tutorialPrevBtn').disabled = currentTutorialStep === 0;
+            const nextBtn = document.getElementById('tutorialNextBtn');
+            nextBtn.textContent = currentTutorialStep === TUTORIAL_STEPS.length - 1 ? '독서 시작하기 🎉' : '다음 단계 →';
+        }
+
+        document.getElementById('openTutorialBtn').addEventListener('click', () => openTutorialModal(0));
+        document.getElementById('closeTutorialBtn').addEventListener('click', closeTutorialModal);
+        document.getElementById('tutorialPrevBtn').addEventListener('click', () => {
+            if (currentTutorialStep > 0) {
+                currentTutorialStep--;
+                renderTutorialStep();
+            }
+        });
+        document.getElementById('tutorialNextBtn').addEventListener('click', () => {
+            if (currentTutorialStep < TUTORIAL_STEPS.length - 1) {
+                currentTutorialStep++;
+                renderTutorialStep();
+            } else {
+                closeTutorialModal();
+            }
+        });
+
+        // ==========================================
+        // 2. 전역 상태(state) 초기화
+        // ==========================================
+        const state = {
+            mode: 'countdown',
+            pomodoroPhase: 'focus',
+            targetSeconds: 30 * 60,
+            remainingSeconds: 30 * 60,
+            elapsedSeconds: 0,
+            isRunning: false,
+            timerInterval: null,
+            ambientPlaying: false,
+            ambientNodes: null,
+            alarmLoopInterval: null,
+            lastTriggeredMinute: '',
+            selectedMood: '🌿 평온',
+            quickTimeOpen: false,
+            quickTimeRotation: 0,
+            selectedMascot: localStorage.getItem('chaekimer_mascot') || 'timer',
+            dailyGoalMinutes: parseInt(localStorage.getItem('chaekimer_daily_goal') || '30', 10),
+            alarms: JSON.parse(localStorage.getItem('chaekimer_alarms') || '[]'),
+            records: JSON.parse(localStorage.getItem('chaekimer_records') || '[]'),
+            quotes: JSON.parse(localStorage.getItem('chaekimer_quotes') || '[]'),
+            finishedBooks: JSON.parse(localStorage.getItem('chaekimer_finished_books') || '[]')
+        };
+
+        // Quick Time 정사각형 버튼 회전 및 내부 시간/미니 컨트롤 전환 토글
+        document.getElementById('quickTimeToggleBtn').addEventListener('click', () => {
+            state.quickTimeOpen = !state.quickTimeOpen;
+            state.quickTimeRotation += 360;
+            const btnEl = document.getElementById('quickTimeToggleBtn');
+            const labelFace = document.getElementById('quickTimeLabelFace');
+            const clockFace = document.getElementById('quickTimeClockFace');
+            const miniControls = document.getElementById('quickTimeMiniControls');
+            if (btnEl) btnEl.style.transform = `rotate(${state.quickTimeRotation}deg)`;
+            setTimeout(() => {
+                if (!labelFace || !clockFace) return;
+                if (state.quickTimeOpen) {
+                    labelFace.classList.add('hidden');
+                    clockFace.classList.remove('hidden');
+                    clockFace.classList.add('flex');
+                    if (miniControls) {
+                        miniControls.classList.remove('hidden');
+                        miniControls.classList.add('flex');
+                    }
+                    updateLiveClockAndCheckAlarms();
+                    updateTimerDisplay();
+                    updateDailyGoalProgress();
+                } else {
+                    clockFace.classList.add('hidden');
+                    clockFace.classList.remove('flex');
+                    if (miniControls) {
+                        miniControls.classList.add('hidden');
+                        miniControls.classList.remove('flex');
+                    }
+                    labelFace.classList.remove('hidden');
+                }
+            }, 220);
+        });
+
+        document.getElementById('quickTimePlayPauseBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (state.isRunning) pauseTimer();
+            else startTimer();
+        });
+
+        document.getElementById('quickTimeAdd5Btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (state.mode === 'stopwatch') {
+                setTimerMode('countdown');
+                state.targetSeconds = 5 * 60;
+                state.remainingSeconds = 5 * 60;
+            } else {
+                state.targetSeconds += 5 * 60;
+                state.remainingSeconds += 5 * 60;
+            }
+            updateTimerDisplay();
+            showToast('⏱️ 타이머에 5분이 추가되었습니다!');
+        });
+
+        document.getElementById('quickTimeResetBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            document.getElementById('resetTimerBtn').click();
+        });
+
+        document.querySelectorAll('.quick-preset-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const mins = parseInt(btn.dataset.quickMin, 10);
+                pauseTimer();
+                if (state.mode === 'stopwatch') setTimerMode('countdown');
+                state.targetSeconds = mins * 60;
+                state.remainingSeconds = mins * 60;
+                state.elapsedSeconds = 0;
+                updateTimerDisplay();
+                showToast(`⏱️ 퀵 타임: ${mins}분 타이머로 설정되었습니다.`);
+            });
+        });
+
+        document.getElementById('quickTimeAsmrBtn').addEventListener('click', async (e) => {
+            e.stopPropagation();
+            await toggleAmbientSound();
+            const qAsmr = document.getElementById('quickTimeAsmrBtn');
+            if (qAsmr) qAsmr.textContent = state.ambientPlaying ? '🔊' : '🔇';
+        });
+
+        document.getElementById('quickTimeSpotlightBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            document.getElementById('focusSpotlightBtn').click();
+        });
+
+        document.getElementById('quickTimeSaveBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            const mins = Math.floor(state.elapsedSeconds / 60);
+            if (mins < 1) {
+                showToast('1분 이상 독서 후 서재에 저장할 수 있습니다.');
+                return;
+            }
+            document.getElementById('finishSaveBtn').click();
+        });
+
+        document.getElementById('quickTimePomoBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            setTimerMode('pomodoro');
+            startTimer();
+            showToast('🍅 25분 집중 + 5분 휴식 뽀모도로가 시작되었습니다!');
+        });
+
+        document.getElementById('quickTimeBellBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            const keys = Object.keys(SOUND_PATTERNS);
+            const randomKey = keys[Math.floor(Math.random() * keys.length)];
+            playChimeOnce(randomKey);
+            showToast(`🔔 '${SOUND_NAMES[randomKey]}' 벨소리 재생`);
+        });
+
+        document.getElementById('quickTimeThemeBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            themeToggleBtn.click();
+            const isDark = document.documentElement.classList.contains('dark');
+            e.currentTarget.textContent = isDark ? '☀️' : '🌙';
+        });
+
+        document.getElementById('quickTimeWisdomBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            wisdomIdx = (wisdomIdx + 1) % WISDOM_LIST.length;
+            const item = WISDOM_LIST[wisdomIdx];
+            document.getElementById('wisdomQuoteText').textContent = item.quote;
+            document.getElementById('wisdomAuthorText').textContent = item.author;
+            showToast(`📜 ${item.quote}`);
+        });
+
+        // 독서 기분 선택 버튼
+        document.querySelectorAll('.mood-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.selectedMood = btn.dataset.mood;
+                document.querySelectorAll('.mood-btn').forEach(b => {
+                    b.className = 'mood-btn px-2 py-1 rounded-lg text-xs bg-paper-light dark:bg-stone-800 text-stone-500 transition-all';
+                });
+                btn.className = 'mood-btn active px-2 py-1 rounded-lg text-xs bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 font-semibold transition-all';
+            });
+        });
+
+        // 몰입 독서등 오버레이 제어
+        const spotlightOverlay = document.getElementById('spotlightOverlay');
+        document.getElementById('focusSpotlightBtn').addEventListener('click', () => {
+            document.getElementById('spotlightBookTitle').textContent = document.getElementById('bookTitleInput').value.trim() || '고요한 독서';
+            document.getElementById('spotlightTimerText').textContent = document.getElementById('timerDisplay').textContent;
+            spotlightOverlay.classList.remove('hidden');
+            spotlightOverlay.classList.add('flex');
+            if (!state.isRunning) startTimer();
+        });
+        document.getElementById('closeSpotlightBtn').addEventListener('click', () => {
+            spotlightOverlay.classList.add('hidden');
+            spotlightOverlay.classList.remove('flex');
+        });
+        document.getElementById('spotlightToggleRunBtn').addEventListener('click', () => {
+            if (state.isRunning) pauseTimer();
+            else startTimer();
+        });
+
+        // ==========================================
+        // 3. 마스코트 캐릭터 선택 & 맞춤형 응원 메시지 엔진
+        // ==========================================
+        const MASCOT_DATA = {
+            timer: {
+                id: 'timer',
+                name: '타이머',
+                title: "🕰️ 시계 요정 '타이머'의 응원",
+                desc: '시간을 지키는 다정한 자명종',
+                svg: `<svg class="w-full h-full" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <radialGradient id="timerBodyGrad" cx="38%" cy="32%" r="65%">
+                            <stop offset="0%" stop-color="#FDE68A"/>
+                            <stop offset="55%" stop-color="#F59E0B"/>
+                            <stop offset="100%" stop-color="#B45309"/>
+                        </radialGradient>
+                        <radialGradient id="timerFaceGrad" cx="45%" cy="40%" r="60%">
+                            <stop offset="0%" stop-color="#FFFFFF"/>
+                            <stop offset="80%" stop-color="#FFFBEB"/>
+                            <stop offset="100%" stop-color="#FEF3C7"/>
+                        </radialGradient>
+                    </defs>
+                    <!-- 자명종 귀 벨 -->
+                    <path d="M15 24C11 18 14 10 22 10C27 10 31 14 32 19" fill="url(#timerBodyGrad)" stroke="#78350F" stroke-width="2.2" stroke-linecap="round"/>
+                    <path d="M65 24C69 18 66 10 58 10C53 10 49 14 48 19" fill="url(#timerBodyGrad)" stroke="#78350F" stroke-width="2.2" stroke-linecap="round"/>
+                    <!-- 벨 반짝임 -->
+                    <path d="M17 16C18 14 21 13 24 13" stroke="#FFFBEB" stroke-width="1.8" stroke-linecap="round"/>
+                    <path d="M63 16C62 14 59 13 56 13" stroke="#FFFBEB" stroke-width="1.8" stroke-linecap="round"/>
+                    <!-- 상단 스누즈 버튼 -->
+                    <path d="M40 8V14M34 8H46" stroke="#78350F" stroke-width="3" stroke-linecap="round"/>
+                    <!-- 귀여운 다리 -->
+                    <path d="M26 66L21 74M54 66L59 74" stroke="#78350F" stroke-width="3.2" stroke-linecap="round"/>
+                    <!-- 입체 몸통 -->
+                    <circle cx="40" cy="43" r="26.5" fill="url(#timerBodyGrad)" stroke="#78350F" stroke-width="2.4"/>
+                    <circle cx="40" cy="43" r="21" fill="url(#timerFaceGrad)" stroke="#D97706" stroke-width="1.5"/>
+                    <!-- 시계 눈금 -->
+                    <line x1="40" y1="24.5" x2="40" y2="27.5" stroke="#B45309" stroke-width="2" stroke-linecap="round"/>
+                    <line x1="58.5" y1="43" x2="55.5" y2="43" stroke="#B45309" stroke-width="2" stroke-linecap="round"/>
+                    <line x1="21.5" y1="43" x2="24.5" y2="43" stroke="#B45309" stroke-width="2" stroke-linecap="round"/>
+                    <!-- 초롱초롱한 눈망울 -->
+                    <g class="mascot-eye-blink">
+                        <ellipse cx="32.5" cy="40.5" rx="3.1" ry="3.6" fill="#292524"/>
+                        <circle cx="31.4" cy="39.2" r="1.2" fill="#FFFFFF"/>
+                        <circle cx="33.5" cy="41.8" r="0.6" fill="#FFFFFF"/>
+                        <ellipse cx="47.5" cy="40.5" rx="3.1" ry="3.6" fill="#292524"/>
+                        <circle cx="46.4" cy="39.2" r="1.2" fill="#FFFFFF"/>
+                        <circle cx="48.5" cy="41.8" r="0.6" fill="#FFFFFF"/>
+                    </g>
+                    <!-- 발그레한 핑크 볼 -->
+                    <ellipse cx="28" cy="45.5" rx="3.5" ry="2" fill="#FB7185" opacity="0.6"/>
+                    <ellipse cx="52" cy="45.5" rx="3.5" ry="2" fill="#FB7185" opacity="0.6"/>
+                    <!-- 고양이 입매 미소 -->
+                    <path d="M36.5 46.5C38 48.8 40 47.5 40 46.2C40 47.5 42 48.8 43.5 46.5" stroke="#451A03" stroke-width="2" stroke-linecap="round"/>
+                    <!-- 품에 안은 미니 책 -->
+                    <rect x="32.5" y="51.5" width="15" height="10.5" rx="2.5" fill="#FEF3C7" stroke="#78350F" stroke-width="1.8"/>
+                    <line x1="40" y1="51.5" x2="40" y2="62" stroke="#78350F" stroke-width="1.5"/>
+                    <path d="M35 55H38M42 55H45" stroke="#D97706" stroke-width="1.3" stroke-linecap="round"/>
+                </svg>`,
+                quotes: {
+                    idle: [
+                        '"똑딱똑딱! 오늘도 책장을 펼친 당신이 정말 멋져요. 한 줄씩 천천히 함께 읽어요!"',
+                        '"좋은 책 한 권은 인생의 나침반이 된답니다. 오늘 몇 페이지까지 읽어볼까요?"'
+                    ],
+                    reading: [
+                        '"와아, 집중하는 모습이 정말 눈부셔요! 시간은 제가 잘 지키고 있을게요 📖"',
+                        '"고요한 독서 시간이에요. 저는 조용히 초침만 굴리고 있을게요 🕰️"'
+                    ],
+                    break: ['"25분 집중 완료! 잠깐 눈을 감고 기지개를 쭉~ 켜보세요 ☕"'],
+                    complete: ['"해냈어요! 목표한 독서 시간을 멋지게 완주했습니다 🎉 서재에 기록해두었어요!"']
+                }
+            },
+            sejong: {
+                id: 'sejong',
+                name: '세종대왕',
+                title: "👑 집현전 스승 '세종대왕'의 격려",
+                desc: '책을 사랑한 조선의 성군',
+                svg: `<svg class="w-full h-full" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <radialGradient id="sjFaceGrad" cx="42%" cy="38%" r="60%">
+                            <stop offset="0%" stop-color="#FFFBEB"/>
+                            <stop offset="65%" stop-color="#FDE68A"/>
+                            <stop offset="100%" stop-color="#F59E0B"/>
+                        </radialGradient>
+                        <linearGradient id="sjRobeGrad" x1="14" y1="48" x2="66" y2="75" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#EF4444"/>
+                            <stop offset="60%" stop-color="#DC2626"/>
+                            <stop offset="100%" stop-color="#991B1B"/>
+                        </linearGradient>
+                        <radialGradient id="sjGoldGrad" cx="35%" cy="35%" r="65%">
+                            <stop offset="0%" stop-color="#FEF08A"/>
+                            <stop offset="60%" stop-color="#F59E0B"/>
+                            <stop offset="100%" stop-color="#B45309"/>
+                        </radialGradient>
+                    </defs>
+                    <!-- 익선관 날개 & 모자 -->
+                    <path d="M22 21C14 19 13 13 19 13C22 13 24 17 24 20" fill="#292524" stroke="#0C0A09" stroke-width="1.2"/>
+                    <path d="M58 21C66 19 67 13 61 13C58 13 56 17 56 20" fill="#292524" stroke="#0C0A09" stroke-width="1.2"/>
+                    <path d="M24 24C24 14 56 14 56 24V30H24V24Z" fill="#1C1917"/>
+                    <path d="M29 17C29 11 51 11 51 17V21H29V17Z" fill="#292524"/>
+                    <!-- 입체 얼굴 -->
+                    <circle cx="40" cy="36" r="13.5" fill="url(#sjFaceGrad)" stroke="#92400E" stroke-width="1.8"/>
+                    <!-- 초롱초롱한 눈 -->
+                    <g class="mascot-eye-blink">
+                        <ellipse cx="34.5" cy="34.5" rx="2.3" ry="2.7" fill="#292524"/>
+                        <circle cx="33.7" cy="33.5" r="0.9" fill="#FFFFFF"/>
+                        <ellipse cx="45.5" cy="34.5" rx="2.3" ry="2.7" fill="#292524"/>
+                        <circle cx="44.7" cy="33.5" r="0.9" fill="#FFFFFF"/>
+                    </g>
+                    <!-- 볼 터치 -->
+                    <ellipse cx="31" cy="38.2" rx="2.5" ry="1.4" fill="#FB7185" opacity="0.55"/>
+                    <ellipse cx="49" cy="38.2" rx="2.5" ry="1.4" fill="#FB7185" opacity="0.55"/>
+                    <!-- 수염 & 미소 -->
+                    <path d="M36.5 40.5C38 42.3 42 42.3 43.5 40.5" stroke="#78350F" stroke-width="1.8" stroke-linecap="round"/>
+                    <path d="M40 42.8V48.5M37.8 43.5L36.5 47.5M42.2 43.5L43.5 47.5" stroke="#44403C" stroke-width="1.4" stroke-linecap="round"/>
+                    <!-- 붉은 곤룡포 & 흰 깃 -->
+                    <path d="M20 51C20 46 60 46 60 51L66 74H14L20 51Z" fill="url(#sjRobeGrad)" stroke="#7F1D1D" stroke-width="1.8"/>
+                    <path d="M32 48L40 55L48 48" stroke="#FFFBEB" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="40" cy="62" r="6.8" fill="url(#sjGoldGrad)" stroke="#FEF08A" stroke-width="1.3"/>
+                </svg>`,
+                quotes: {
+                    idle: [
+                        '"백성이 글을 읽고 지혜를 넓히는 것만큼 기쁜 일이 또 있겠느냐! 어서 책을 펼치거라!"',
+                        '"과인도 한 번 잡은 책은 백 번을 읽었느니라. 오늘도 함께 학문을 닦아보자꾸나!"'
+                    ],
+                    reading: [
+                        '"허허, 집현전 학자들 못지않은 학구열이로구나! 아주 기특하도다 📜"',
+                        '"글자 한 자 한 자에 담긴 깊은 뜻을 마음속에 새기거라!"'
+                    ],
+                    break: ['"학문도 쉼이 있어야 깊어지는 법! 잠시 차 한 잔 마시며 눈을 쉬게 하거라 🍵"'],
+                    complete: ['"장하도다! 오늘의 독서 공부를 훌륭히 마쳤으니 과인이 큰 상을 내리고 싶구나 🎉"']
+                }
+            },
+            owl: {
+                id: 'owl',
+                name: '부엉이 부리',
+                title: "🦉 밤샘 서재지기 '부리'의 속삭임",
+                desc: '지혜를 모으는 숲속 독서광',
+                svg: `<svg class="w-full h-full" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <radialGradient id="owlBodyGrad" cx="40%" cy="32%" r="65%">
+                            <stop offset="0%" stop-color="#D97706"/>
+                            <stop offset="55%" stop-color="#92400E"/>
+                            <stop offset="100%" stop-color="#451A03"/>
+                        </radialGradient>
+                        <radialGradient id="owlBellyGrad" cx="50%" cy="35%" r="65%">
+                            <stop offset="0%" stop-color="#FFFBEB"/>
+                            <stop offset="70%" stop-color="#FEF3C7"/>
+                            <stop offset="100%" stop-color="#FDE68A"/>
+                        </radialGradient>
+                    </defs>
+                    <!-- 귀 깃털 -->
+                    <path d="M21 23L16 11L30 18Z" fill="#78350F" stroke="#451A03" stroke-width="1.5" stroke-linejoin="round"/>
+                    <path d="M59 23L64 11L50 18Z" fill="#78350F" stroke="#451A03" stroke-width="1.5" stroke-linejoin="round"/>
+                    <!-- 입체 몸통 & 날개 -->
+                    <ellipse cx="40" cy="44" rx="23.5" ry="26" fill="url(#owlBodyGrad)" stroke="#451A03" stroke-width="2.2"/>
+                    <path d="M16.5 42C13 48 15 58 21 60" fill="#78350F" stroke="#451A03" stroke-width="1.8" stroke-linecap="round"/>
+                    <path d="M63.5 42C67 48 65 58 59 60" fill="#78350F" stroke="#451A03" stroke-width="1.8" stroke-linecap="round"/>
+                    <!-- 포근한 배 솜털 -->
+                    <ellipse cx="40" cy="52" rx="15.5" ry="16" fill="url(#owlBellyGrad)"/>
+                    <path d="M34 50C35.5 51.5 37.5 51.5 39 50M41 50C42.5 51.5 44.5 51.5 46 50M37 56C39 57.5 41 57.5 43 56" stroke="#D97706" stroke-width="1.5" stroke-linecap="round"/>
+                    <!-- 크고 초롱초롱한 눈 -->
+                    <circle cx="30.5" cy="33" r="9.2" fill="#FFFBEB" stroke="#451A03" stroke-width="2"/>
+                    <circle cx="49.5" cy="33" r="9.2" fill="#FFFBEB" stroke="#451A03" stroke-width="2"/>
+                    <g class="mascot-eye-blink">
+                        <circle cx="30.5" cy="33" r="4.5" fill="#1C1917"/>
+                        <circle cx="29" cy="31.2" r="1.7" fill="#FFFFFF"/>
+                        <circle cx="32" cy="34.5" r="0.8" fill="#FFFFFF"/>
+                        <circle cx="49.5" cy="33" r="4.5" fill="#1C1917"/>
+                        <circle cx="48" cy="31.2" r="1.7" fill="#FFFFFF"/>
+                        <circle cx="51" cy="34.5" r="0.8" fill="#FFFFFF"/>
+                    </g>
+                    <!-- 발그레한 볼 & 귀여운 노란 부리 -->
+                    <ellipse cx="23" cy="39" rx="2.6" ry="1.5" fill="#FB7185" opacity="0.6"/>
+                    <ellipse cx="57" cy="39" rx="2.6" ry="1.5" fill="#FB7185" opacity="0.6"/>
+                    <path d="M37 39.5C38.5 38.5 41.5 38.5 43 39.5L40 44.5L37 39.5Z" fill="#FBBF24" stroke="#78350F" stroke-width="1.4" stroke-linejoin="round"/>
+                    <!-- 발가락 -->
+                    <path d="M31 69L28 74M35 69L35 74M45 69L45 74M49 69L52 74" stroke="#F59E0B" stroke-width="2.6" stroke-linecap="round"/>
+                </svg>`,
+                quotes: {
+                    idle: [
+                        '"부엉부엉~ 조용한 서재에서 책장 넘기는 소리만큼 듣기 좋은 음악은 없죠!"',
+                        '"안경 딱 고쳐 쓰고, 오늘 어떤 새로운 지혜의 숲을 탐험해 볼까요?"'
+                    ],
+                    reading: [
+                        '"부엉~ 지금 아주 깊은 문장 속으로 빠져들고 계시네요. 방해하지 않을게요 📚"',
+                        '"밤이 깊어도, 낮이 밝아도 저는 늘 당신의 책상 곁을 지키고 있답니다."'
+                    ],
+                    break: ['"날개도 접었다 펴야 멀리 날 수 있어요! 잠깐 먼 곳을 바라보며 눈을 쉬어주세요 🌿"'],
+                    complete: ['"부엉부엉! 오늘도 지혜의 열매를 한 가득 수확하셨네요. 정말 대단해요 ✨"']
+                }
+            },
+            cat: {
+                id: 'cat',
+                name: '고양이 나비',
+                title: "🐱 책방 식빵냥 '나비'의 골골송",
+                desc: '책 냄새를 좋아하는 삼색 고양이',
+                svg: `<svg class="w-full h-full" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <radialGradient id="catFaceGrad" cx="42%" cy="35%" r="65%">
+                            <stop offset="0%" stop-color="#FFFFFF"/>
+                            <stop offset="65%" stop-color="#FFF7ED"/>
+                            <stop offset="100%" stop-color="#FFEDD5"/>
+                        </radialGradient>
+                        <linearGradient id="catOrangePatch" x1="20" y1="24" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#FDBA74"/>
+                            <stop offset="100%" stop-color="#EA580C"/>
+                        </linearGradient>
+                        <linearGradient id="catBrownPatch" x1="44" y1="24" x2="60" y2="36" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#92400E"/>
+                            <stop offset="100%" stop-color="#451A03"/>
+                        </linearGradient>
+                    </defs>
+                    <!-- 쫑긋한 고양이 귀 & 분홍 귓속 -->
+                    <path d="M17 35L15 13L34 24Z" fill="url(#catOrangePatch)" stroke="#7C2D12" stroke-width="2.2" stroke-linejoin="round"/>
+                    <path d="M20 30L19 18L29 24Z" fill="#FDA4AF" opacity="0.75"/>
+                    <path d="M63 35L65 13L46 24Z" fill="url(#catBrownPatch)" stroke="#7C2D12" stroke-width="2.2" stroke-linejoin="round"/>
+                    <path d="M60 30L61 18L51 24Z" fill="#FDA4AF" opacity="0.75"/>
+                    <!-- 포동포동 입체 얼굴 -->
+                    <ellipse cx="40" cy="46" rx="25.5" ry="22.5" fill="url(#catFaceGrad)" stroke="#7C2D12" stroke-width="2.3"/>
+                    <!-- 삼색 얼룩 무늬 -->
+                    <path d="M21 29C27 25 34 26 36 33C30 36 23 35 21 29Z" fill="url(#catOrangePatch)"/>
+                    <path d="M59 29C53 25 46 26 44 33C50 36 57 35 59 29Z" fill="url(#catBrownPatch)"/>
+                    <!-- 크고 반짝이는 고양이 눈망울 -->
+                    <g class="mascot-eye-blink">
+                        <ellipse cx="30.5" cy="42" rx="3.4" ry="3.8" fill="#292524"/>
+                        <circle cx="29.3" cy="40.6" r="1.4" fill="#FFFFFF"/>
+                        <circle cx="31.6" cy="43.2" r="0.6" fill="#FFFFFF"/>
+                        <ellipse cx="49.5" cy="42" rx="3.4" ry="3.8" fill="#292524"/>
+                        <circle cx="48.3" cy="40.6" r="1.4" fill="#FFFFFF"/>
+                        <circle cx="50.6" cy="43.2" r="0.6" fill="#FFFFFF"/>
+                    </g>
+                    <!-- 발그레한 볼 터치 -->
+                    <ellipse cx="25" cy="47.5" rx="3.6" ry="2" fill="#FB7185" opacity="0.55"/>
+                    <ellipse cx="55" cy="47.5" rx="3.6" ry="2" fill="#FB7185" opacity="0.55"/>
+                    <!-- 하트 핑크 코 & 냥이 입 -->
+                    <path d="M37.8 45.8C37.8 44.8 42.2 44.8 42.2 45.8C42.2 47 40 48.2 40 48.2C40 48.2 37.8 47 37.8 45.8Z" fill="#FB7185"/>
+                    <path d="M35.5 50C37.2 52.2 40 50.5 40 48.5C40 50.5 42.8 52.2 44.5 50" stroke="#431407" stroke-width="1.9" stroke-linecap="round"/>
+                    <!-- 귀여운 수염 -->
+                    <line x1="11" y1="44.5" x2="21.5" y2="46" stroke="#7C2D12" stroke-width="1.6" stroke-linecap="round"/>
+                    <line x1="11" y1="50" x2="21.5" y2="49" stroke="#7C2D12" stroke-width="1.6" stroke-linecap="round"/>
+                    <line x1="69" y1="44.5" x2="58.5" y2="46" stroke="#7C2D12" stroke-width="1.6" stroke-linecap="round"/>
+                    <line x1="69" y1="50" x2="58.5" y2="49" stroke="#7C2D12" stroke-width="1.6" stroke-linecap="round"/>
+                    <!-- 식빵 굽는 앞발 솜방망이 -->
+                    <ellipse cx="33" cy="66" rx="5.5" ry="3.2" fill="#FFF7ED" stroke="#7C2D12" stroke-width="1.8"/>
+                    <ellipse cx="47" cy="66" rx="5.5" ry="3.2" fill="#FFF7ED" stroke="#7C2D12" stroke-width="1.8"/>
+                </svg>`,
+                quotes: {
+                    idle: [
+                        '"야옹~ 따뜻한 햇살 아래 책 한 권 펼치면 딱 식빵 굽기 좋은 분위기라냥!"',
+                        '"집사야, 스마트폰 대신 종이책 냄새 맡으러 올 시간이다냥 🐾"'
+                    ],
+                    reading: [
+                        '"골골골... 옆에서 조용히 식빵 굽고 있을 테니 맘껏 책 읽으라냥 🐱"',
+                        '"책장 넘어가는 소리가 깃털 장난감보다 더 집중된다냥~"'
+                    ],
+                    break: ['"야옹! 기지개 쭉~ 펴고 물 한 모금 마실 시간이다냥! 나도 하품 한 번 할게 하암~ 🐾"'],
+                    complete: ['"우다다다! 목표 달성 축하한다냥! 오늘도 멋진 독서 집사였다냥 🎉"']
+                }
+            }
+        };
+        let mascotMsgIndex = 0;
+
+        function applyMascotCharacter(mascotId, showNotify = false) {
+            const char = MASCOT_DATA[mascotId] || MASCOT_DATA.timer;
+            state.selectedMascot = char.id;
+            localStorage.setItem('chaekimer_mascot', char.id);
+
+            document.getElementById('mascotSvgContainer').innerHTML = char.svg;
+            document.getElementById('mascotBadgeName').textContent = char.name;
+            document.getElementById('mascotSpeakerTitle').textContent = char.title;
+            setMascotQuote(state.isRunning ? 'reading' : 'idle');
+            renderMascotPickerGrid();
+
+            if (showNotify) {
+                playChimeOnce('celesta');
+                showToast(`✨ 독서 메이트가 '${char.name}'(으)로 변경되었습니다!`);
+            }
+        }
+
+        function renderMascotPickerGrid() {
+            const grid = document.getElementById('mascotGrid');
+            if (!grid) return;
+            grid.innerHTML = Object.values(MASCOT_DATA).map(m => {
+                const isSelected = state.selectedMascot === m.id;
+                return `
+                    <button type="button" onclick="selectMascot('${m.id}')" class="p-3 rounded-2xl border text-center flex flex-col items-center gap-1.5 transition-all ${
+                        isSelected
+                            ? 'bg-amber-100/90 dark:bg-amber-950/60 border-amber-500 ring-2 ring-amber-400/40'
+                            : 'bg-paper-light dark:bg-stone-900 border-stone-200 dark:border-stone-800 hover:border-amber-400'
+                    }">
+                        <div class="w-12 h-12">${m.svg}</div>
+                        <span class="text-xs font-bold text-stone-800 dark:text-stone-100">${m.name}</span>
+                        <span class="text-[10px] text-stone-500 dark:text-stone-400 leading-tight">${m.desc}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        window.selectMascot = function(id) {
+            applyMascotCharacter(id, true);
+            document.getElementById('mascotPickerPanel').classList.add('hidden');
+            document.getElementById('mascotPickerPanel').classList.remove('flex');
+        };
+
+        document.getElementById('openMascotPickerBtn').addEventListener('click', () => {
+            const panel = document.getElementById('mascotPickerPanel');
+            panel.classList.toggle('hidden');
+            panel.classList.toggle('flex');
+        });
+
+        document.getElementById('closeMascotPickerBtn').addEventListener('click', () => {
+            const panel = document.getElementById('mascotPickerPanel');
+            panel.classList.add('hidden');
+            panel.classList.remove('flex');
+        });
+
+        function setMascotQuote(category = 'idle') {
+            const char = MASCOT_DATA[state.selectedMascot] || MASCOT_DATA.timer;
+            const list = char.quotes[category] || char.quotes.idle;
+            mascotMsgIndex = (mascotMsgIndex + 1) % list.length;
+            const speechEl = document.getElementById('mascotSpeech');
+            if (speechEl) speechEl.textContent = list[mascotMsgIndex];
+        }
+
+        document.getElementById('nextMascotMsgBtn').addEventListener('click', () => {
+            setMascotQuote(state.isRunning ? 'reading' : 'idle');
+        });
+
+        document.getElementById('mascotCharacterBtn').addEventListener('click', () => {
+            playChimeOnce('celesta');
+            setMascotQuote(state.isRunning ? 'reading' : 'idle');
+        });
+
+        // 12종 감성 벨소리 이름 맵
+        const SOUND_NAMES = {
+            windchime: '처마 끝 맑은 풍경',
+            piano: '잔잔한 새벽 피아노',
+            musicbox: '따뜻한 나무 오르골',
+            harp: '물결치는 하프 아르페지오',
+            singingbowl: '깊은 울림 싱잉볼',
+            morningbird: '아침 숲속 뻐꾸기',
+            celesta: '별빛 첼레스타',
+            marimba: '포근한 마림바',
+            librarybell: '고전 도서관 호출벨',
+            raindrop: '나뭇잎 빗방울 멜로디',
+            guitar: '어쿠스틱 기타 하모닉스',
+            fanfare: '책장 여는 밝은 팡파르'
+        };
+
+        // 12종 알람 벨소리 멜로디 패턴
+        const SOUND_PATTERNS = {
+            windchime: { type: 'sine', notes: ['E6', 'B5', 'G#5', 'E5', 'B5'], dur: 0.25 },
+            piano: { type: 'triangle', notes: ['C4', 'E4', 'G4', 'B4', 'C5'], dur: 0.3 },
+            musicbox: { type: 'sine', notes: ['G5', 'E5', 'C5', 'D5', 'G5'], dur: 0.22 },
+            harp: { type: 'triangle', notes: ['C4', 'D4', 'E4', 'G4', 'A4', 'C5', 'D5'], dur: 0.16 },
+            singingbowl: { type: 'sine', notes: ['C4', 'G4', 'C5'], dur: 0.7 },
+            morningbird: { type: 'sine', notes: ['G5', 'E5', 'G5', 'E5'], dur: 0.2 },
+            celesta: { type: 'sine', notes: ['A5', 'C6', 'E6', 'G6'], dur: 0.24 },
+            marimba: { type: 'triangle', notes: ['F4', 'A4', 'C5', 'F5'], dur: 0.2 },
+            librarybell: { type: 'sine', notes: ['B5', 'B5'], dur: 0.35 },
+            raindrop: { type: 'sine', notes: ['D6', 'A5', 'F#5', 'D5'], dur: 0.22 },
+            guitar: { type: 'triangle', notes: ['E4', 'A4', 'D5', 'G5', 'B5'], dur: 0.24 },
+            fanfare: { type: 'triangle', notes: ['C5', 'E5', 'G5', 'C6'], dur: 0.22 }
+        };
+
+        async function playChimeOnce(soundKey = 'windchime') {
+            try {
+                if (typeof Tone === 'undefined') return;
+                await Tone.start();
+                const cfg = SOUND_PATTERNS[soundKey] || SOUND_PATTERNS.windchime;
+                const synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: cfg.type },
+                    envelope: { attack: 0.02, decay: 0.4, sustain: 0.1, release: 1.2 }
+                }).toDestination();
+                synth.volume.value = -8;
+                const now = Tone.now();
+                cfg.notes.forEach((note, idx) => {
+                    synth.triggerAttackRelease(note, '8n', now + idx * cfg.dur);
+                });
+                setTimeout(() => synth.dispose(), 3500);
+            } catch (e) {
+                console.warn('오디오 재생 대기:', e);
+            }
+        }
+
+        function startAlarmSoundLoop(soundKey) {
+            stopAlarmSoundLoop();
+            playChimeOnce(soundKey);
+            state.alarmLoopInterval = setInterval(() => {
+                playChimeOnce(soundKey);
+            }, 3200);
+        }
+
+        function stopAlarmSoundLoop() {
+            if (state.alarmLoopInterval) {
+                clearInterval(state.alarmLoopInterval);
+                state.alarmLoopInterval = null;
+            }
+        }
+
+        // 백색소음 ASMR 토글 (장작불 / 빗소리 / 서재 바람)
+        async function toggleAmbientSound() {
+            const btn = document.getElementById('ambientSoundBtn');
+            const icon = document.getElementById('ambientIcon');
+            const text = document.getElementById('ambientStatusText');
+            const type = document.getElementById('ambientTypeSelect').value;
+
+            if (state.ambientPlaying) {
+                if (state.ambientNodes) {
+                    try {
+                        state.ambientNodes.noise.stop();
+                        state.ambientNodes.noise.dispose();
+                        state.ambientNodes.filter.dispose();
+                    } catch (_) {}
+                    state.ambientNodes = null;
+                }
+                state.ambientPlaying = false;
+                icon.textContent = '🔇';
+                text.textContent = '끔';
+                btn.classList.remove('border-amber-500', 'text-amber-700', 'dark:text-amber-300');
+                return;
+            }
+
+            try {
+                await Tone.start();
+                const noiseType = type === 'fireplace' ? 'brown' : type === 'rain' ? 'pink' : 'white';
+                const freq = type === 'fireplace' ? 350 : type === 'rain' ? 900 : 520;
+                const noise = new Tone.Noise(noiseType).start();
+                const filter = new Tone.Filter(freq, 'lowpass').toDestination();
+                noise.volume.value = -22;
+                noise.connect(filter);
+                state.ambientNodes = { noise, filter };
+                state.ambientPlaying = true;
+                icon.textContent = '🔊';
+                text.textContent = '재생 중';
+                btn.classList.add('border-amber-500', 'text-amber-700', 'dark:text-amber-300');
+                showToast('잔잔한 독서 ASMR이 시작되었습니다.');
+            } catch (e) {
+                showToast('브라우저 오디오 권한을 허용해주세요.');
+            }
+        }
+
+        document.getElementById('ambientSoundBtn').addEventListener('click', toggleAmbientSound);
+        document.getElementById('ambientTypeSelect').addEventListener('change', () => {
+            if (state.ambientPlaying) {
+                toggleAmbientSound().then(() => toggleAmbientSound());
+            }
+        });
+
+        // ==========================================
+        // 4. 독서 타이머 & 모달 로직
+        // ==========================================
+        const RING_CIRCUMFERENCE = 276.46;
+
+        function formatMMSS(totalSec) {
+            const mins = Math.floor(totalSec / 60);
+            const secs = totalSec % 60;
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        function updateTimerDisplay() {
+            const display = document.getElementById('timerDisplay');
+            const ring = document.getElementById('timerProgressRing');
+            const badge = document.getElementById('timerStatusBadge');
+            const sub = document.getElementById('timerSubText');
+            const finishBtn = document.getElementById('finishSaveBtn');
+
+            if (state.mode === 'stopwatch') {
+                const timeStr = formatMMSS(state.elapsedSeconds);
+                display.textContent = timeStr;
+                const spotEl = document.getElementById('spotlightTimerText');
+                if (spotEl) spotEl.textContent = timeStr;
+                const quickTimerEl = document.getElementById('quickTimeTimerText');
+                if (quickTimerEl) quickTimerEl.textContent = timeStr;
+                document.title = state.isRunning ? `[${timeStr}] 책이머 - 자유 독서 중` : '책이머 (Chaekimer) - 나만의 독서 타이머 & 알람';
+                const progress = (state.elapsedSeconds % 3600) / 3600;
+                ring.style.strokeDashoffset = RING_CIRCUMFERENCE * (1 - progress);
+                badge.textContent = state.isRunning ? '자유 독서 중 📖' : '스톱워치 대기';
+                sub.textContent = '흐른 시간만큼 자유롭게 기록해요';
+            } else {
+                const timeStr = formatMMSS(state.remainingSeconds);
+                display.textContent = timeStr;
+                const spotEl = document.getElementById('spotlightTimerText');
+                if (spotEl) spotEl.textContent = timeStr;
+                const quickTimerEl = document.getElementById('quickTimeTimerText');
+                if (quickTimerEl) quickTimerEl.textContent = timeStr;
+                document.title = state.isRunning ? `[${timeStr}] 책이머 - 독서 집중 중` : '책이머 (Chaekimer) - 나만의 독서 타이머 & 알람';
+                const ratio = state.targetSeconds > 0 ? state.remainingSeconds / state.targetSeconds : 0;
+                ring.style.strokeDashoffset = RING_CIRCUMFERENCE * (1 - ratio);
+
+                if (state.mode === 'pomodoro') {
+                    badge.textContent = state.pomodoroPhase === 'focus'
+                        ? (state.isRunning ? '🍅 25분 집중 독서 중' : '🍅 뽀모도로 준비')
+                        : '☕ 5분 휴식 시간';
+                    sub.textContent = state.pomodoroPhase === 'focus' ? '25분 집중 후 5분 휴식' : '눈과 마음을 쉬어주세요';
+                } else {
+                    badge.textContent = state.isRunning ? '집중 독서 중 📖' : '독서 준비 완료';
+                    sub.textContent = '목표 집중 시간';
+                }
+            }
+
+            if (state.elapsedSeconds >= 60) {
+                finishBtn.classList.remove('hidden');
+            } else {
+                finishBtn.classList.add('hidden');
+            }
+        }
+
+        function setTimerMode(newMode) {
+            pauseTimer();
+            state.mode = newMode;
+            state.elapsedSeconds = 0;
+
+            const btnCountdown = document.getElementById('modeCountdown');
+            const btnPomodoro = document.getElementById('modePomodoro');
+            const btnStopwatch = document.getElementById('modeStopwatch');
+            const presetContainer = document.getElementById('presetContainer');
+
+            [btnCountdown, btnPomodoro, btnStopwatch].forEach(b => {
+                b.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white transition-all';
+            });
+
+            if (newMode === 'countdown') {
+                btnCountdown.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white transition-all';
+                presetContainer.classList.remove('hidden');
+                state.targetSeconds = 30 * 60;
+                state.remainingSeconds = 30 * 60;
+            } else if (newMode === 'pomodoro') {
+                btnPomodoro.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white transition-all';
+                presetContainer.classList.add('hidden');
+                state.pomodoroPhase = 'focus';
+                state.targetSeconds = 25 * 60;
+                state.remainingSeconds = 25 * 60;
+            } else {
+                btnStopwatch.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white transition-all';
+                presetContainer.classList.add('hidden');
+            }
+            updateTimerDisplay();
+        }
+
+        document.getElementById('modeCountdown').addEventListener('click', () => setTimerMode('countdown'));
+        document.getElementById('modePomodoro').addEventListener('click', () => setTimerMode('pomodoro'));
+        document.getElementById('modeStopwatch').addEventListener('click', () => setTimerMode('stopwatch'));
+
+        // 프리셋 시간 버튼
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                pauseTimer();
+                const mins = parseInt(btn.dataset.minutes, 10);
+                state.targetSeconds = mins * 60;
+                state.remainingSeconds = mins * 60;
+                state.elapsedSeconds = 0;
+
+                document.querySelectorAll('.preset-btn').forEach(b => {
+                    b.className = 'preset-btn px-3.5 py-1.5 rounded-xl text-xs font-medium bg-paper-light dark:bg-stone-800 border border-stone-200 dark:border-stone-700 hover:border-amber-500 transition-all';
+                });
+                btn.className = 'preset-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-100/80 dark:bg-amber-900/40 border border-amber-400 text-amber-900 dark:text-amber-200 transition-all';
+                updateTimerDisplay();
+            });
+        });
+
+        document.getElementById('setCustomMinutesBtn').addEventListener('click', () => {
+            const val = parseInt(document.getElementById('customMinutesInput').value, 10);
+            if (!val || val < 1 || val > 300) {
+                showToast('1~300분 사이의 시간을 입력해주세요.');
+                return;
+            }
+            pauseTimer();
+            state.targetSeconds = val * 60;
+            state.remainingSeconds = val * 60;
+            state.elapsedSeconds = 0;
+            updateTimerDisplay();
+            showToast(`${val}분 타이머가 설정되었습니다.`);
+        });
+
+        function recordReadingSession(minutes) {
+            if (minutes < 1) return;
+            const title = document.getElementById('bookTitleInput').value.trim() || '고요한 독서';
+            const pageVal = document.getElementById('bookPageInput').value.trim();
+            const page = pageVal ? `p.${pageVal}` : '';
+            const now = new Date();
+            const rawDate = getTodayStr();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+            state.records.unshift({
+                id: Date.now(),
+                title,
+                page,
+                mood: state.selectedMood,
+                minutes,
+                rawDate,
+                date: `${rawDate} ${timeStr}`
+            });
+            localStorage.setItem('chaekimer_records', JSON.stringify(state.records));
+            renderRecords();
+        }
+
+        function startTimer() {
+            if (state.isRunning) return;
+            state.isRunning = true;
+            document.getElementById('startPauseIcon').textContent = '⏸';
+            document.getElementById('startPauseText').textContent = '일시정지';
+            const quickPlayBtn = document.getElementById('quickTimePlayPauseBtn');
+            if (quickPlayBtn) quickPlayBtn.textContent = '⏸';
+            setMascotQuote(state.mode === 'pomodoro' && state.pomodoroPhase === 'break' ? 'break' : 'reading');
+            updateTimerDisplay();
+
+            state.timerInterval = setInterval(() => {
+                if (state.mode === 'stopwatch') {
+                    state.elapsedSeconds++;
+                    updateTimerDisplay();
+                    return;
+                }
+
+                if (state.remainingSeconds > 0) {
+                    state.remainingSeconds--;
+                    if (state.mode === 'countdown' || state.pomodoroPhase === 'focus') {
+                        state.elapsedSeconds++;
+                    }
+                    updateTimerDisplay();
+                } else {
+                    // 타이머 완료
+                    pauseTimer();
+                    const completedMins = Math.max(1, Math.round(state.targetSeconds / 60));
+
+                    if (state.mode === 'pomodoro' && state.pomodoroPhase === 'focus') {
+                        recordReadingSession(completedMins);
+                        state.pomodoroPhase = 'break';
+                        state.targetSeconds = 5 * 60;
+                        state.remainingSeconds = 5 * 60;
+                        state.elapsedSeconds = 0;
+                        setMascotQuote('break');
+                        startAlarmSoundLoop('musicbox');
+                        openRingingModal({
+                            title: '🍅 25분 집중 독서 완료!',
+                            message: '25분 독서가 서재에 기록되었습니다. 이어서 5분 휴식 타이머를 시작할까요?',
+                            actionText: '5분 휴식 시작하기',
+                            onAction: () => startTimer()
+                        });
+                    } else if (state.mode === 'pomodoro' && state.pomodoroPhase === 'break') {
+                        state.pomodoroPhase = 'focus';
+                        state.targetSeconds = 25 * 60;
+                        state.remainingSeconds = 25 * 60;
+                        startAlarmSoundLoop('windchime');
+                        openRingingModal({
+                            title: '☕ 휴식 시간이 끝났어요!',
+                            message: '다시 25분 집중 독서를 이어가 볼까요?',
+                            actionText: '다시 독서 시작하기',
+                            onAction: () => startTimer()
+                        });
+                    } else {
+                        recordReadingSession(completedMins);
+                        setMascotQuote('complete');
+                        state.remainingSeconds = state.targetSeconds;
+                        state.elapsedSeconds = 0;
+                        startAlarmSoundLoop('windchime');
+                        openRingingModal({
+                            title: '🎉 목표 독서 시간 달성!',
+                            message: `총 ${completedMins}분의 독서 시간이 서재에 기록되었습니다.`,
+                            actionText: '서재 기록 확인하기',
+                            onAction: () => document.querySelector('[data-tab="records"]').click()
+                        });
+                    }
+                    updateTimerDisplay();
+                }
+            }, 1000);
+        }
+
+        function pauseTimer() {
+            state.isRunning = false;
+            clearInterval(state.timerInterval);
+            state.timerInterval = null;
+            document.getElementById('startPauseIcon').textContent = '▶';
+            document.getElementById('startPauseText').textContent = '독서 시작';
+            const quickPlayBtn = document.getElementById('quickTimePlayPauseBtn');
+            if (quickPlayBtn) quickPlayBtn.textContent = '▶';
+            updateTimerDisplay();
+        }
+
+        document.getElementById('startPauseBtn').addEventListener('click', () => {
+            if (state.isRunning) {
+                pauseTimer();
+            } else {
+                startTimer();
+            }
+        });
+
+        document.getElementById('resetTimerBtn').addEventListener('click', () => {
+            pauseTimer();
+            state.elapsedSeconds = 0;
+            if (state.mode === 'pomodoro') {
+                state.pomodoroPhase = 'focus';
+                state.targetSeconds = 25 * 60;
+                state.remainingSeconds = 25 * 60;
+            } else if (state.mode === 'countdown') {
+                state.remainingSeconds = state.targetSeconds;
+            }
+            setMascotQuote('idle');
+            updateTimerDisplay();
+            showToast('타이머가 초기화되었습니다.');
+        });
+
+        document.getElementById('finishSaveBtn').addEventListener('click', () => {
+            const mins = Math.floor(state.elapsedSeconds / 60);
+            if (mins < 1) {
+                showToast('1분 이상 독서 후 기록할 수 있습니다.');
+                return;
+            }
+            pauseTimer();
+            recordReadingSession(mins);
+            state.elapsedSeconds = 0;
+            if (state.mode !== 'stopwatch') {
+                state.remainingSeconds = state.targetSeconds;
+            }
+            setMascotQuote('complete');
+            updateTimerDisplay();
+            showToast(`${mins}분의 독서 기록이 서재에 저장되었습니다!`);
+        });
+
+        // 알람/완료 모달 제어
+        let currentModalAction = null;
+        function openRingingModal({ title, message, actionText, onAction }) {
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalMessage').textContent = message;
+            document.getElementById('modalActionBtn').textContent = actionText;
+            currentModalAction = onAction;
+            const modal = document.getElementById('ringingModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeRingingModal() {
+            stopAlarmSoundLoop();
+            const modal = document.getElementById('ringingModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.getElementById('modalActionBtn').addEventListener('click', () => {
+            closeRingingModal();
+            if (typeof currentModalAction === 'function') currentModalAction();
+        });
+        document.getElementById('modalSnoozeBtn').addEventListener('click', () => {
+            closeRingingModal();
+            setTimerMode('countdown');
+            state.targetSeconds = 5 * 60;
+            state.remainingSeconds = 5 * 60;
+            state.elapsedSeconds = 0;
+            document.querySelector('[data-tab="timer"]').click();
+            startTimer();
+            showToast('⏰ 5분 스누즈 독서 타이머가 시작되었습니다!');
+        });
+        document.getElementById('modalDismissBtn').addEventListener('click', closeRingingModal);
+
+        // ==========================================
+        // 5. 독서 알람 로직
+        // ==========================================
+        const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
+
+        // 요일 토글 UI
+        document.querySelectorAll('.day-toggle').forEach(btn => {
+            btn.addEventListener('click', () => {
+                btn.classList.toggle('active');
+                if (btn.classList.contains('active')) {
+                    btn.className = 'day-toggle active flex-1 py-2 rounded-xl text-xs font-semibold bg-amber-600 text-white transition-all';
+                } else {
+                    btn.className = 'day-toggle flex-1 py-2 rounded-xl text-xs font-medium bg-paper-light dark:bg-stone-800 text-stone-500 transition-all';
+                }
+            });
+        });
+
+        document.getElementById('previewSoundBtn').addEventListener('click', () => {
+            const sound = document.getElementById('alarmSoundSelect').value;
+            playChimeOnce(sound);
+        });
+
+        document.getElementById('addAlarmBtn').addEventListener('click', () => {
+            const time = document.getElementById('alarmTimeInput').value;
+            const sound = document.getElementById('alarmSoundSelect').value;
+            const label = document.getElementById('alarmLabelInput').value.trim() || '책 펼칠 시간이에요';
+            const selectedDays = Array.from(document.querySelectorAll('.day-toggle.active')).map(b => parseInt(b.dataset.day, 10));
+
+            if (!time) {
+                showToast('알람 시간을 선택해주세요.');
+                return;
+            }
+            if (selectedDays.length === 0) {
+                showToast('최소 하루 이상의 반복 요일을 선택해주세요.');
+                return;
+            }
+
+            state.alarms.push({
+                id: Date.now(),
+                time,
+                label,
+                sound,
+                days: selectedDays,
+                enabled: true
+            });
+            saveAlarms();
+            renderAlarms();
+            document.getElementById('alarmLabelInput').value = '';
+            showToast('새로운 독서 알람이 등록되었습니다.');
+        });
+
+        function saveAlarms() {
+            localStorage.setItem('chaekimer_alarms', JSON.stringify(state.alarms));
+        }
+
+        function renderAlarms() {
+            const container = document.getElementById('alarmListContainer');
+            if (state.alarms.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-stone-400 text-sm bg-white/50 dark:bg-stone-900/40 rounded-3xl border border-dashed border-stone-300 dark:border-stone-800">
+                        등록된 독서 알람이 없습니다.
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = state.alarms.map(alarm => {
+                const [hh, mm] = alarm.time.split(':');
+                const hourNum = parseInt(hh, 10);
+                const ampm = hourNum >= 12 ? '오후' : '오전';
+                const displayHour = hourNum % 12 === 0 ? 12 : hourNum % 12;
+                const daysText = alarm.days.length === 7 
+                    ? '매일' 
+                    : alarm.days.sort((a,b) => (a===0?7:a) - (b===0?7:b)).map(d => DAY_NAMES[d]).join(', ');
+
+                return `
+                    <div class="bg-white dark:bg-paper-cardDark rounded-2xl p-4 sm:p-5 border border-stone-200/80 dark:border-stone-800 shadow-sm flex items-center justify-between gap-4 transition-opacity ${alarm.enabled ? 'opacity-100' : 'opacity-60'}">
+                        <div>
+                            <div class="flex items-baseline gap-2">
+                                <span class="text-xs font-semibold text-amber-600 dark:text-amber-400">${ampm}</span>
+                                <span class="text-2xl font-bold font-mono">${String(displayHour).padStart(2, '0')}:${mm}</span>
+                                <span class="text-xs text-stone-400 ml-1">${daysText}</span>
+                            </div>
+                            <p class="text-sm text-stone-600 dark:text-stone-300 mt-1">${alarm.label}</p>
+                            <p class="text-[11px] text-stone-400 mt-0.5">🔔 ${SOUND_NAMES[alarm.sound] || '기본 벨소리'}</p>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <button onclick="toggleAlarm(${alarm.id})" class="w-12 h-7 rounded-full transition-colors p-1 ${alarm.enabled ? 'bg-amber-600' : 'bg-stone-300 dark:bg-stone-700'}" aria-label="알람 켜기/끄기">
+                                <div class="w-5 h-5 rounded-full bg-white shadow transform transition-transform ${alarm.enabled ? 'translate-x-5' : 'translate-x-0'}"></div>
+                            </button>
+                            <button onclick="deleteAlarm(${alarm.id})" class="p-2 text-stone-400 hover:text-red-500 transition-colors" title="알람 삭제">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.toggleAlarm = function(id) {
+            const alarm = state.alarms.find(a => a.id === id);
+            if (alarm) {
+                alarm.enabled = !alarm.enabled;
+                saveAlarms();
+                renderAlarms();
+            }
+        };
+
+        window.deleteAlarm = function(id) {
+            state.alarms = state.alarms.filter(a => a.id !== id);
+            saveAlarms();
+            renderAlarms();
+            showToast('알람이 삭제되었습니다.');
+        };
+
+        // 실시간 시계 및 알람 트리거 체크 (1초마다)
+        function updateLiveClockAndCheckAlarms() {
+            const now = new Date();
+            const hours = now.getHours();
+            const minutes = now.getMinutes();
+            const seconds = now.getSeconds();
+            const day = now.getDay();
+            const ampm = hours >= 12 ? '오후' : '오전';
+            const displayH = hours % 12 === 0 ? 12 : hours % 12;
+            const display = document.getElementById('liveClock');
+            if (display) {
+                display.textContent = 
+                    `${ampm} ${String(displayH).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            }
+            const quickClockEl = document.getElementById('quickTimeClockText');
+            if (quickClockEl) {
+                quickClockEl.textContent = `${ampm} ${String(displayH).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+            }
+
+            const currentHHMM = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+            const currentMinuteKey = `${now.toDateString()}_${currentHHMM}`;
+
+            if (seconds === 0 && state.lastTriggeredMinute !== currentMinuteKey) {
+                const matchedAlarm = state.alarms.find(a => a.enabled && a.time === currentHHMM && a.days.includes(day));
+                if (matchedAlarm) {
+                    state.lastTriggeredMinute = currentMinuteKey;
+                    startAlarmSoundLoop(matchedAlarm.sound);
+                    openRingingModal({
+                        title: '📚 책이머 독서 알람',
+                        message: `"${matchedAlarm.label}" — 지금 바로 책을 펼치고 독서 타이머를 시작할까요?`,
+                        actionText: '독서 타이머 바로 시작하기',
+                        onAction: () => {
+                            // 타이머 탭으로 전환 후 시작
+                            document.querySelector('[data-tab="timer"]').click();
+                            startTimer();
+                        }
+                    });
+                }
+            }
+        }
+
+        // ==========================================
+        // 6. 독서 서재(기록) 렌더링
+        // ==========================================
+        // 6. 독서 서재(기록 & 일일 목표) 렌더링
+        // ==========================================
+        function getTodayStr() {
+            const now = new Date();
+            return `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')}`;
+        }
+
+        function calculateReadingStreak() {
+            if (state.records.length === 0) return 0;
+            const uniqueDates = Array.from(new Set(
+                state.records.map(r => r.rawDate || (r.date ? r.date.split(' ')[0] : ''))
+            )).filter(Boolean).sort().reverse();
+
+            if (uniqueDates.length === 0) return 0;
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+
+            const parseYMD = (str) => {
+                const [y, m, d] = str.split('.').map(Number);
+                return new Date(y, m - 1, d);
+            };
+
+            const latest = parseYMD(uniqueDates[0]);
+            if (latest.getTime() < yesterday.getTime()) return 0;
+
+            let streak = 1;
+            for (let i = 1; i < uniqueDates.length; i++) {
+                const prev = parseYMD(uniqueDates[i - 1]);
+                const curr = parseYMD(uniqueDates[i]);
+                const diffDays = Math.round((prev - curr) / (1000 * 60 * 60 * 24));
+                if (diffDays === 1) streak++;
+                else break;
+            }
+            return streak;
+        }
+
+        function renderBadges(totalMinutes, streak) {
+            const badges = [
+                { icon: '🌱', name: '첫 책장', desc: '첫 독서 기록 완료', unlocked: state.records.length >= 1 },
+                { icon: '⏳', name: '몰입의 시작', desc: '누적 60분 독서', unlocked: totalMinutes >= 60 },
+                { icon: '🔥', name: '3일 작심탈출', desc: '3일 연속 독서 달성', unlocked: streak >= 3 },
+                { icon: '✍️', name: '문장 수집가', desc: '좋은 문장 3개 저장', unlocked: state.quotes.length >= 3 },
+                { icon: '🏆', name: '첫 완독자', desc: '책 1권 완독 등록', unlocked: state.finishedBooks.length >= 1 },
+                { icon: '👑', name: '집현전 학자', desc: '누적 300분 독서', unlocked: totalMinutes >= 300 }
+            ];
+
+            const unlockedCount = badges.filter(b => b.unlocked).length;
+            document.getElementById('badgeCountText').textContent = `${unlockedCount} / ${badges.length} 달성`;
+
+            document.getElementById('badgesGrid').innerHTML = badges.map(b => `
+                <div class="flex flex-col items-center text-center p-2.5 rounded-2xl border transition-all ${
+                    b.unlocked
+                        ? 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 opacity-100'
+                        : 'bg-stone-100/60 dark:bg-stone-900/50 border-stone-200/60 dark:border-stone-800 opacity-45 grayscale'
+                }" title="${b.desc}">
+                    <span class="text-2xl mb-1">${b.icon}</span>
+                    <span class="text-[11px] font-bold text-stone-800 dark:text-stone-100 leading-tight">${b.name}</span>
+                    <span class="text-[9px] text-stone-500 dark:text-stone-400 mt-0.5">${b.unlocked ? '달성!' : b.desc}</span>
+                </div>
+            `).join('');
+        }
+
+        function updateDailyGoalProgress() {
+            const today = getTodayStr();
+            const todayMinutes = state.records
+                .filter(r => r.rawDate === today || (r.date && r.date.startsWith(today)))
+                .reduce((acc, cur) => acc + cur.minutes, 0);
+
+            const goal = state.dailyGoalMinutes;
+            const pct = Math.min(100, Math.round((todayMinutes / goal) * 100));
+
+            document.getElementById('dailyGoalBadge').textContent = `오늘 ${todayMinutes} / ${goal}분`;
+            const quickTodayEl = document.getElementById('quickTimeTodayText');
+            if (quickTodayEl) quickTodayEl.textContent = `오늘 ${todayMinutes}분`;
+            const bar = document.getElementById('dailyGoalBar');
+            const desc = document.getElementById('dailyGoalDesc');
+            if (bar) bar.style.width = `${pct}%`;
+            if (desc) {
+                desc.textContent = todayMinutes >= goal
+                    ? `🎉 오늘 목표(${goal}분)를 달성했어요! 총 ${todayMinutes}분 독서 완료!`
+                    : `오늘 ${todayMinutes}분 읽었어요! 목표까지 ${goal - todayMinutes}분 남았습니다.`;
+            }
+        }
+
+        document.getElementById('dailyGoalSelect').value = String(state.dailyGoalMinutes);
+        document.getElementById('dailyGoalSelect').addEventListener('change', (e) => {
+            state.dailyGoalMinutes = parseInt(e.target.value, 10);
+            localStorage.setItem('chaekimer_daily_goal', state.dailyGoalMinutes);
+            updateDailyGoalProgress();
+            showToast(`일일 독서 목표가 ${state.dailyGoalMinutes}분으로 설정되었습니다.`);
+        });
+
+        function renderRecords() {
+            const listEl = document.getElementById('recordsList');
+            const totalMinutes = state.records.reduce((acc, cur) => acc + cur.minutes, 0);
+            const streak = calculateReadingStreak();
+            
+            const hrs = Math.floor(totalMinutes / 60);
+            const mins = totalMinutes % 60;
+            document.getElementById('totalReadTimeStat').textContent = hrs > 0 ? `${hrs}시간 ${mins}분` : `${mins}분`;
+            document.getElementById('streakStat').textContent = `${streak}일`;
+            document.getElementById('streakBadge').textContent = `${streak}일 연속`;
+            document.getElementById('finishedBooksStat').textContent = `${state.finishedBooks.length}권`;
+            document.getElementById('totalQuotesStat').textContent = `${state.quotes.length}개`;
+            updateDailyGoalProgress();
+            renderWeeklyChart();
+            renderBadges(totalMinutes, streak);
+            renderBookStats();
+
+            const finishedEl = document.getElementById('finishedBooksList');
+            if (state.finishedBooks.length === 0) {
+                finishedEl.innerHTML = `<p class="text-xs text-stone-400">타이머 탭에서 전체 쪽수를 입력하고 [완독 책장에 등록]을 눌러보세요!</p>`;
+            } else {
+                finishedEl.innerHTML = state.finishedBooks.map(b => `
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs font-semibold text-indigo-800 dark:text-indigo-200">
+                        <span>📕 ${b.title}</span>
+                        <span class="text-[10px] opacity-70">(${b.date})</span>
+                    </span>
+                `).join('');
+            }
+
+            if (state.records.length === 0) {
+                listEl.innerHTML = `
+                    <div class="text-center py-10 text-stone-400 text-sm">
+                        아직 기록된 독서 시간이 없어요.<br>첫 독서 타이머를 완료해 보세요!
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = state.records.map(rec => `
+                <div class="flex items-center justify-between p-3.5 rounded-2xl bg-paper-light dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 flex items-center justify-center font-panbon font-bold text-sm">
+                            책
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold text-stone-800 dark:text-stone-100">
+                                ${rec.title} ${rec.page ? `<span class="text-xs font-normal text-amber-600 dark:text-amber-400 ml-1">(${rec.page})</span>` : ''}
+                            </p>
+                            <p class="text-xs text-stone-400">${rec.date} ${rec.mood ? `· <span class="text-stone-500 dark:text-stone-300">${rec.mood}</span>` : ''}</p>
+                        </div>
+                    </div>
+                    <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100/80 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">
+                        +${rec.minutes}분
+                    </span>
+                </div>
+            `).join('');
+        }
+
+        function renderBookStats() {
+            const container = document.getElementById('bookStatsList');
+            const badge = document.getElementById('bookCountBadge');
+            if (!container) return;
+
+            if (state.records.length === 0) {
+                if (badge) badge.textContent = '총 0권';
+                container.innerHTML = `<p class="text-xs text-stone-400">독서 시간을 기록하면 책별로 누적 시간이 자동 집계됩니다.</p>`;
+                return;
+            }
+
+            const map = {};
+            state.records.forEach(rec => {
+                const key = (rec.title || '고요한 독서').trim();
+                if (!map[key]) {
+                    map[key] = { title: key, minutes: 0, sessions: 0, lastPage: rec.page || '', lastDate: rec.rawDate || '' };
+                }
+                map[key].minutes += rec.minutes;
+                map[key].sessions += 1;
+                if (!map[key].lastPage && rec.page) map[key].lastPage = rec.page;
+            });
+
+            const books = Object.values(map).sort((a, b) => b.minutes - a.minutes);
+            const maxMins = Math.max(1, ...books.map(b => b.minutes));
+            if (badge) badge.textContent = `총 ${books.length}권`;
+
+            container.innerHTML = books.map(b => {
+                const h = Math.floor(b.minutes / 60);
+                const m = b.minutes % 60;
+                const timeLabel = h > 0 ? `${h}시간 ${m}분` : `${m}분`;
+                const pct = Math.max(10, Math.round((b.minutes / maxMins) * 100));
+                const isDone = state.finishedBooks.some(fb => fb.title === b.title);
+
+                return `
+                    <div class="p-3 rounded-2xl bg-paper-light dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800 flex flex-col gap-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <span class="text-sm font-bold text-stone-800 dark:text-stone-100 truncate">${b.title}</span>
+                                ${isDone ? '<span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-semibold">완독</span>' : ''}
+                                ${b.lastPage ? `<span class="shrink-0 text-[11px] text-amber-600 dark:text-amber-400">(${b.lastPage})</span>` : ''}
+                            </div>
+                            <span class="shrink-0 text-xs font-bold text-amber-700 dark:text-amber-300">${timeLabel}</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-stone-200 dark:bg-stone-800 rounded-full overflow-hidden">
+                            <div class="h-full bg-amber-500 rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] text-stone-400">
+                            <span>총 ${b.sessions}회 독서</span>
+                            <button type="button" onclick="selectBookForTimer('${b.title.replace(/'/g, "\\'")}')" class="text-amber-600 dark:text-amber-400 hover:underline font-medium">
+                                이 책 이어 읽기 →
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.selectBookForTimer = function(title) {
+            document.getElementById('bookTitleInput').value = title;
+            document.querySelector('[data-tab="timer"]').click();
+            showToast(`📖 '${title}' 책이 타이머에 선택되었습니다.`);
+        };
+
+        function renderWeeklyChart() {
+            const container = document.getElementById('weeklyChartContainer');
+            if (!container) return;
+            const days = [];
+            const dayLabels = ['일', '월', '화', '수', '목', '금', '토'];
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date();
+                d.setDate(d.getDate() - i);
+                const ymd = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+                const mins = state.records
+                    .filter(r => r.rawDate === ymd || (r.date && r.date.startsWith(ymd)))
+                    .reduce((sum, r) => sum + r.minutes, 0);
+                days.push({ label: dayLabels[d.getDay()], mins, isToday: i === 0 });
+            }
+            const maxMins = Math.max(30, ...days.map(d => d.mins));
+            const weeklySum = days.reduce((s, d) => s + d.mins, 0);
+            document.getElementById('weeklyTotalText').textContent = `주간 합계 ${weeklySum}분`;
+
+            container.innerHTML = days.map(d => {
+                const heightPct = Math.max(8, Math.round((d.mins / maxMins) * 100));
+                return `
+                    <div class="flex flex-col items-center gap-1 h-full justify-end">
+                        <span class="text-[10px] font-semibold text-stone-500 dark:text-stone-400">${d.mins > 0 ? d.mins + 'm' : ''}</span>
+                        <div class="w-full max-w-[26px] rounded-t-lg transition-all duration-500 ${
+                            d.isToday ? 'bg-amber-600' : d.mins > 0 ? 'bg-amber-400/80 dark:bg-amber-700' : 'bg-stone-200 dark:bg-stone-800'
+                        }" style="height: ${heightPct}%"></div>
+                        <span class="text-[11px] ${d.isToday ? 'font-bold text-amber-700 dark:text-amber-400' : 'text-stone-400'}">${d.label}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        document.getElementById('clearRecordsBtn').addEventListener('click', () => {
+            if (state.records.length === 0) return;
+            state.records = [];
+            localStorage.removeItem('chaekimer_records');
+            renderRecords();
+            showToast('독서 기록이 초기화되었습니다.');
+        });
+
+        // ==========================================
+        // 7. 독서 도구함 (문장 수집가 & 완독 계산기)
+        // ==========================================
+        function renderQuotes() {
+            const listEl = document.getElementById('savedQuotesList');
+            if (state.quotes.length === 0) {
+                listEl.innerHTML = `<p class="text-center py-4 text-xs text-stone-400">저장된 문장이 없습니다.</p>`;
+                renderTodayQuotesPreview();
+                return;
+            }
+            listEl.innerHTML = state.quotes.map(q => `
+                <div class="p-3.5 rounded-2xl bg-paper-light dark:bg-stone-900 border border-stone-200/70 dark:border-stone-800 flex flex-col gap-1.5">
+                    <p class="font-serif text-sm text-stone-800 dark:text-stone-100 leading-relaxed">"${q.text}"</p>
+                    <div class="flex items-center justify-between text-xs text-stone-400 mt-1">
+                        <span>📖 ${q.book} ${q.page ? `(${q.page})` : ''} ${q.date ? `· ${q.date}` : ''}</span>
+                        <div class="flex items-center gap-2">
+                            <button onclick="copyQuoteText(${q.id})" class="hover:text-amber-600 transition-colors">복사</button>
+                            <button onclick="deleteQuote(${q.id})" class="hover:text-red-500 transition-colors">삭제</button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            renderTodayQuotesPreview();
+        }
+
+        function renderTodayQuotesPreview() {
+            const today = getTodayStr();
+            const todayQuotes = state.quotes.filter(q => q.date === today);
+            const badge = document.getElementById('todayQuoteCountBadge');
+            const previewEl = document.getElementById('todayQuotesPreview');
+            if (badge) badge.textContent = `오늘 ${todayQuotes.length}문장 기록`;
+            if (!previewEl) return;
+
+            if (todayQuotes.length === 0) {
+                previewEl.innerHTML = '';
+                return;
+            }
+            previewEl.innerHTML = todayQuotes.map(q => `
+                <div class="p-3 rounded-2xl bg-amber-50/70 dark:bg-stone-900/90 border border-amber-200/70 dark:border-stone-800 flex items-start justify-between gap-2">
+                    <div class="flex-1 min-w-0">
+                        <p class="font-serif text-xs sm:text-sm text-stone-800 dark:text-stone-100 leading-relaxed">"${q.text}"</p>
+                        <p class="text-[11px] text-amber-700 dark:text-amber-400 mt-1">📖 ${q.book} ${q.page ? `(${q.page})` : ''}</p>
+                    </div>
+                    <button type="button" onclick="deleteQuote(${q.id})" class="text-[11px] text-stone-400 hover:text-red-500 shrink-0 px-1.5 py-0.5" title="삭제">✕</button>
+                </div>
+            `).join('');
+        }
+
+        document.getElementById('saveQuickQuoteBtn').addEventListener('click', () => {
+            const book = document.getElementById('bookTitleInput').value.trim() || '제목 없는 책';
+            const pageVal = document.getElementById('bookPageInput').value.trim();
+            const page = pageVal ? `p.${pageVal}` : '';
+            const text = document.getElementById('quickQuoteInput').value.trim();
+
+            if (!text) {
+                showToast('남기고 싶은 좋은 문장을 입력해주세요.');
+                return;
+            }
+
+            state.quotes.unshift({ id: Date.now(), book, page, text, date: getTodayStr() });
+            localStorage.setItem('chaekimer_quotes', JSON.stringify(state.quotes));
+            document.getElementById('quickQuoteInput').value = '';
+            renderQuotes();
+            renderRecords();
+            showToast('오늘 읽은 책의 좋은 문장이 저장되었습니다!');
+        });
+
+        document.getElementById('saveQuoteBtn').addEventListener('click', () => {
+            const book = document.getElementById('quoteBookInput').value.trim() || document.getElementById('bookTitleInput').value.trim() || '제목 없는 책';
+            const page = document.getElementById('quotePageInput').value.trim();
+            const text = document.getElementById('quoteTextInput').value.trim();
+
+            if (!text) {
+                showToast('저장할 문장을 입력해주세요.');
+                return;
+            }
+
+            state.quotes.unshift({ id: Date.now(), book, page, text, date: getTodayStr() });
+            localStorage.setItem('chaekimer_quotes', JSON.stringify(state.quotes));
+            document.getElementById('quoteTextInput').value = '';
+            document.getElementById('quotePageInput').value = '';
+            renderQuotes();
+            renderRecords();
+            showToast('문장이 책갈피에 저장되었습니다!');
+        });
+
+        window.copyQuoteText = function(id) {
+            const item = state.quotes.find(q => q.id === id);
+            if (!item) return;
+            const fullText = `"${item.text}" - ${item.book} ${item.page || ''}`;
+            const temp = document.createElement('textarea');
+            temp.value = fullText;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            showToast('문장이 클립보드에 복사되었습니다.');
+        };
+
+        window.deleteQuote = function(id) {
+            state.quotes = state.quotes.filter(q => q.id !== id);
+            localStorage.setItem('chaekimer_quotes', JSON.stringify(state.quotes));
+            renderQuotes();
+            renderRecords();
+            showToast('문장이 삭제되었습니다.');
+        };
+
+        // 완독 예상 시간 계산기
+        function updateCompletionCalc() {
+            const pages = parseFloat(document.getElementById('calcPagesInput').value) || 0;
+            const speed = parseFloat(document.getElementById('calcSpeedInput').value) || 1;
+            const totalMin = Math.round(pages * speed);
+            const hrs = Math.floor(totalMin / 60);
+            const mins = totalMin % 60;
+            const days = Math.max(1, Math.ceil(totalMin / state.dailyGoalMinutes));
+            document.getElementById('calcResultText').textContent = `약 ${hrs}시간 ${mins}분 (일일 목표 기준 ${days}일)`;
+        }
+
+        document.getElementById('calcPagesInput').addEventListener('input', updateCompletionCalc);
+        document.getElementById('calcSpeedInput').addEventListener('input', updateCompletionCalc);
+
+        // 독서 명언 & 사자성어 순환 위젯
+        const WISDOM_LIST = [
+            { quote: '"독서백편의자현(讀書百遍義自見) — 책을 백 번 읽으면 그 뜻이 저절로 드러난다."', author: '- 위략(魏略) · 동우(董遇)' },
+            { quote: '"하루라도 책을 읽지 않으면 입안에 가시가 돋는다(一日不讀書 口中生荊棘)."', author: '- 안중근 의사' },
+            { quote: '"책 없는 방은 영혼 없는 육체와 같다."', author: '- 마르쿠스 툴리우스 키케로' },
+            { quote: '"남아수독오거서(男兒須讀五車書) — 사람은 모름지기 다섯 수레 분량의 책을 읽어야 한다."', author: '- 두보(杜甫)' },
+            { quote: '"우리가 읽는 책이 우리 머리를 주먹으로 한 대 쳐서 우리를 잠에서 깨우지 않는다면, 도대체 왜 우리가 그 책을 읽는 거지?"', author: '- 프란츠 카프카' }
+        ];
+        let wisdomIdx = 0;
+        document.getElementById('nextWisdomBtn').addEventListener('click', () => {
+            wisdomIdx = (wisdomIdx + 1) % WISDOM_LIST.length;
+            document.getElementById('wisdomQuoteText').textContent = WISDOM_LIST[wisdomIdx].quote;
+            document.getElementById('wisdomAuthorText').textContent = WISDOM_LIST[wisdomIdx].author;
+        });
+
+        // ==========================================
+        // 8. 공통 UI 헬퍼 (토스트, 탭 전환, 다크모드, 책 진도율)
+        // ==========================================
+        let toastTimeout = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            if (!toast) return;
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2600);
+        }
+
+        // 탭 전환 이벤트
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const target = btn.dataset.tab;
+                document.querySelectorAll('.tab-btn').forEach(b => {
+                    b.className = 'tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-medium transition-all text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200';
+                });
+                btn.className = 'tab-btn active py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-stone-700 text-stone-900 dark:text-white shadow-sm';
+
+                document.querySelectorAll('.tab-content').forEach(sec => {
+                    sec.classList.add('hidden');
+                    sec.classList.remove('flex');
+                });
+                const activeSec = document.getElementById(`tab-${target}`);
+                if (activeSec) {
+                    activeSec.classList.remove('hidden');
+                    activeSec.classList.add('flex');
+                }
+            });
+        });
+
+        // 야간 독서등(다크 모드) 토글
+        const themeToggleBtn = document.getElementById('themeToggle');
+        function applyTheme(isDark) {
+            document.documentElement.classList.toggle('dark', isDark);
+            document.getElementById('themeIcon').textContent = isDark ? '☀️' : '🌙';
+            document.getElementById('themeText').textContent = isDark ? '주간 서재' : '야간 독서등';
+        }
+        if (localStorage.getItem('chaekimer_dark') === 'true') {
+            applyTheme(true);
+        }
+        themeToggleBtn.addEventListener('click', () => {
+            const nextDark = !document.documentElement.classList.contains('dark');
+            localStorage.setItem('chaekimer_dark', String(nextDark));
+            applyTheme(nextDark);
+        });
+
+        // 책 독서 진도율 계산 및 완독 책장 등록
+        function updateBookProgressUI() {
+            const curr = parseInt(document.getElementById('bookPageInput').value, 10);
+            const total = parseInt(document.getElementById('bookTotalPageInput').value, 10);
+            const wrapper = document.getElementById('bookProgressWrapper');
+            if (!total || total <= 0 || isNaN(curr) || curr < 0) {
+                wrapper.classList.add('hidden');
+                wrapper.classList.remove('flex');
+                return;
+            }
+            const pct = Math.min(100, Math.round((curr / total) * 100));
+            wrapper.classList.remove('hidden');
+            wrapper.classList.add('flex');
+            document.getElementById('bookProgressLabel').textContent = `독서 진도율 ${pct}% (${curr} / ${total}쪽)`;
+            document.getElementById('bookProgressBar').style.width = `${pct}%`;
+        }
+        document.getElementById('bookPageInput').addEventListener('input', updateBookProgressUI);
+        document.getElementById('bookTotalPageInput').addEventListener('input', updateBookProgressUI);
+
+        document.getElementById('markBookFinishedBtn').addEventListener('click', () => {
+            const title = document.getElementById('bookTitleInput').value.trim();
+            if (!title) {
+                showToast('완독 등록할 책 제목을 먼저 입력해주세요!');
+                return;
+            }
+            if (state.finishedBooks.some(b => b.title === title)) {
+                showToast('이미 완독 책장에 등록된 책입니다.');
+                return;
+            }
+            state.finishedBooks.unshift({ title, date: getTodayStr() });
+            localStorage.setItem('chaekimer_finished_books', JSON.stringify(state.finishedBooks));
+            renderRecords();
+            showToast(`🏆 '${title}' 완독을 축하합니다! 서재 책장에 등록되었어요.`);
+        });
+
+        // 초기화 실행
+        applyMascotCharacter(state.selectedMascot, false);
+        updateTimerDisplay();
+        renderAlarms();
+        renderRecords();
+        renderQuotes();
+        updateCompletionCalc();
+        setInterval(updateLiveClockAndCheckAlarms, 1000);
+        updateLiveClockAndCheckAlarms();
+    </script>
+</body>
+</html>
